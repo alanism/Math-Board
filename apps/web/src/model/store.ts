@@ -1,6 +1,7 @@
 // Local-first storage: IndexedDB on this device. No server, no account.
 import { BOARD_VERSION, type BoardExport, type Problem } from "./types";
 import { forImport } from "./plan";
+import { sanitizeSketch } from "./sketch";
 
 const DB = "math-board";
 const STORE = "problems";
@@ -67,6 +68,7 @@ export function parseImport(text: string): Problem[] {
       kindId: p.kindId ?? "",
       createdAt: p.createdAt ?? now,
       updatedAt: p.updatedAt ?? now,
+      sketch: p.sketch ? sanitizeSketch(p.sketch) : undefined,
     });
   });
 }

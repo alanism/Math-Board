@@ -1,4 +1,5 @@
 import type { EngineOk, OpName } from "../engine/protocol";
+import type { Sketch } from "./sketch";
 
 /** Something the user knows: a number with a unit and a name. */
 export interface Known {
@@ -31,6 +32,7 @@ export interface Problem {
   error?: { rev: number; message: string; step?: string };
   yourAnswer?: string;
   revealed?: boolean; // user asked to check: show results on the picture and the working
+  sketch?: Sketch; // the user's own drawing
   hintsShown: number;
   createdAt: number;
   updatedAt: number;

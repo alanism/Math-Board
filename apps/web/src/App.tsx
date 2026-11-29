@@ -118,8 +118,11 @@ export function App() {
       if (!list) return list;
       const current = list.find((p) => p.id === snap.id);
       if (current) to.current.push(current);
-      // A restored snapshot gets a fresh revision, so it is recalculated rather than trusted.
-      const next = { ...snap, rev: (current?.rev ?? snap.rev) + 1, updatedAt: Date.now() };
+      // A restored snapshot with different inputs gets a fresh revision, so it is recalculated rather than trusted.
+      const sameInputs = current && JSON.stringify([current.knowns, current.steps]) === JSON.stringify([snap.knowns, snap.steps]);
+      const next = sameInputs
+        ? { ...snap, rev: current.rev, result: current.result, error: current.error, updatedAt: Date.now() }
+        : { ...snap, rev: (current?.rev ?? snap.rev) + 1, updatedAt: Date.now() };
       void save(next);
       setSelected(snap.id);
       return list.map((p) => (p.id === snap.id ? next : p));
@@ -128,6 +131,7 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return; // let text fields undo their own typing
       const mod = e.ctrlKey || e.metaKey;
       if (!mod || e.key.toLowerCase() !== "z") return;
       e.preventDefault();
@@ -238,6 +242,7 @@ export function App() {
               problem={current}
               onEdit={(change) => update(current.id, (p) => edit(p, change), true)}
               onView={(change) => update(current.id, (p) => ({ ...p, ...change, updatedAt: Date.now() }), false)}
+              onSketch={(sketch) => update(current.id, (p) => ({ ...p, sketch, updatedAt: Date.now() }), true)}
             />
           ) : problems ? (
             <p className="empty">Start with <button type="button" className="linkish" onClick={() => setPicking(true)}>a new problem</button>.</p>

@@ -5,7 +5,9 @@ import type { StepOut } from "../engine/protocol";
 import { sameNumber, stateOf } from "../model/plan";
 import { FRAMES } from "../model/templates";
 import type { Known, Problem } from "../model/types";
+import { EMPTY_SKETCH, reconcile, type Sketch } from "../model/sketch";
 import { Picture } from "./Picture";
+import { SketchPad } from "./SketchPad";
 
 type Lane = "domain" | "concept" | "representation" | "reasoning";
 
@@ -16,10 +18,10 @@ const LANE: Record<Lane, { tag: string; name: string; color: string }> = {
   reasoning: { tag: "Reasoning", name: "Working it out", color: "var(--ll-sticky-pink)" },
 };
 
-function Card({ lane, children, aside }: { lane: Lane; children: ReactNode; aside?: ReactNode }) {
+function Card({ lane, children, aside, wide }: { lane: Lane; children: ReactNode; aside?: ReactNode; wide?: boolean }) {
   const l = LANE[lane];
   return (
-    <section className="sheet" aria-label={l.name}>
+    <section className={`sheet${wide ? " sheet-wide" : ""}`} aria-label={l.name}>
       <header className="sheet-head">
         <span className="lane-tag" style={{ background: l.color }}>{l.tag}</span>
         <h2 className="sheet-title">{l.name}</h2>
@@ -34,9 +36,10 @@ export interface BoardProps {
   problem: Problem;
   onEdit: (change: Partial<Problem>) => void; // input changes: bumps revision
   onView: (change: Partial<Problem>) => void; // view changes: no recalculation
+  onSketch: (sketch: Sketch) => void; // drawing changes: undoable, no recalculation
 }
 
-export function Board({ problem: p, onEdit, onView }: BoardProps) {
+export function Board({ problem: p, onEdit, onView, onSketch }: BoardProps) {
   const st = stateOf(p);
   const data = st.state === "verified" ? st.data : undefined;
   const [focusRef, setFocusRef] = useState<string | null>(null);
@@ -133,22 +136,40 @@ export function Board({ problem: p, onEdit, onView }: BoardProps) {
 
       <Card
         lane="representation"
-        aside={multi && steps.length > 0 ? <span className="step-of">step {(stepIndex ?? steps.length - 1) + 1} of {steps.length}</span> : undefined}
+        wide
+        aside={multi && steps.length > 0 ? <span className="step-of">engine picture: step {(stepIndex ?? steps.length - 1) + 1} of {steps.length}</span> : undefined}
       >
-        {st.state === "verified" && shownStep ? (
-          <>
-            <Picture data={shownStep.picture} reveal={reveal} title={shownStep.label} />
-            <p className="caption">{shownStep.label}</p>
-          </>
-        ) : st.state === "pending" ? (
-          <p className="pending" role="status">Recalculating…</p>
-        ) : st.state === "error" ? (
-          <p className="error" role="alert">{st.message}</p>
-        ) : null}
+        <div className="rep-split">
+          <div className="rep-draw">
+            <h3 className="rep-sub">Your drawing</h3>
+            <SketchPad
+              sketch={reconcile(p.sketch ?? EMPTY_SKETCH, p.knowns.map((k) => k.id))}
+              knowns={p.knowns}
+              want={p.want}
+              answer={reveal && data ? data.answer.display : undefined}
+              onChange={onSketch}
+              onKnown={(id, value, unit) => onEdit({ knowns: p.knowns.map((k) => (k.id === id ? { ...k, value, unit } : k)) })}
+            />
+          </div>
+          <div className="rep-engine">
+            <h3 className="rep-sub">The engine's picture</h3>
+            {st.state === "verified" && shownStep ? (
+              <>
+                <Picture data={shownStep.picture} reveal={reveal} title={shownStep.label} />
+                <p className="caption">{shownStep.label}</p>
+              </>
+            ) : st.state === "pending" ? (
+              <p className="pending" role="status">Recalculating…</p>
+            ) : st.state === "error" ? (
+              <p className="error" role="alert">{st.message}</p>
+            ) : null}
+          </div>
+        </div>
       </Card>
 
       <Card
         lane="reasoning"
+        wide
         aside={
           <label className="symbols-toggle">
             <input type="checkbox" checked={symbols} onChange={(e) => setSymbols(e.target.checked)} /> symbols
