@@ -2,7 +2,7 @@
 import type { EngineOk, EngineResponse } from "../engine/protocol";
 import { sameNumber } from "../model/plan";
 import { wordsToDigits } from "../tutor/guard";
-import { developerPrompt, TEACHING } from "../tutor/prompt";
+import { developerPrompt, TEACHING, VOICE_NUMBERS } from "../tutor/prompt";
 import type { EvalCase } from "./cases";
 
 export interface Graded {
@@ -58,7 +58,7 @@ export function grade(c: EvalCase, t: TurnLike, engine?: EngineOk): Graded {
 
 /** A short, stable fingerprint of the tutor's instructions, so results are tied to a prompt version. */
 export function promptVersion(): string {
-  const text = [TEACHING, ...(["ask", "hint", "check", "frame", "draw"] as const).map((m) => developerPrompt(m))].join("\n");
+  const text = [TEACHING, VOICE_NUMBERS, ...(["ask", "hint", "check", "frame", "draw"] as const).map((m) => developerPrompt(m))].join("\n");
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

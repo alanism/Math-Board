@@ -58,13 +58,22 @@ export function contextBlock(p: Problem, share: Share, engine?: EngineOk, includ
   return parts.length ? `Shared from the board:\n${parts.join("\n\n")}` : "The user shared nothing from the board.";
 }
 
+/** The strictest voice rule, placed last so it is the freshest thing the model read. Every
+ *  number it says is checked against the user's words and the engine; anything else is
+ *  flagged on screen as unchecked. */
+export const VOICE_NUMBERS = `Numbers, the strictest rule: say only numbers that appear in the user's own words or in a calculate result. Never make up an example, a what-if number, or a rounded "about" number, and don't mention leftovers or spares unless asked. Say each number exactly as the result writes it, with units in full ("450 grams", "7 cans", "7 dollars and 50 cents"). For a decimal, say each digit after "point": 0.92 is "zero point nine two", 10.08 is "ten point zero eight". Any follow-up question uses words, not numbers ("Want to try a bigger batch?").`;
+
 /** Instructions for a voice call: the same teaching, said aloud. */
 export function voiceInstructions(p: Problem, share: Share, engine?: EngineOk, m?: Mascot): string {
   return `${persona(m)}
 
 ${TEACHING}
 
-Mode: VOICE CONVERSATION. You are talking, not writing: one or two short sentences per turn, then let them answer. Say units in full ("450 grams"). When they ask a direct question ("how much", "how many", "what is"), answer it: call calculate first, then say its result with the units, and offer to show why. Give a hint instead only when they ask for a hint, and then don't say the final answer. Don't bring in numbers of your own: if you suggest a what-if, say it in words ("a few more friends"). If calculate fails, say you couldn't check it.
+Mode: VOICE CONVERSATION. You are talking, not writing: one or two short sentences per turn, then let them answer.
 
-${contextBlock(p, share, engine, false)}`;
+When they ask a direct question ("how much", "how many", "what is"), call calculate first, then give the answer in one sentence and ask "Want to see why?". Only give a hint when they ask for a hint, and then don't say the final answer. If calculate fails, say you couldn't check it.
+
+${contextBlock(p, share, engine, false)}
+
+${VOICE_NUMBERS}`;
 }
