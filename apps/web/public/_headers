@@ -1,0 +1,8 @@
+# For static hosts that read _headers (Netlify, Cloudflare Pages). GitHub Pages ignores this
+# file; the built page carries the same Content-Security-Policy in a meta tag.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: microphone=(self), camera=(), geolocation=()
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'

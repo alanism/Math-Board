@@ -74,22 +74,17 @@ export function drawingSvg(sk: Sketch, labelText: (ref: string) => string): stri
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" width="${x1 - x0}" height="${y1 - y0}">${parts.join("")}</svg>`;
 }
 
-/** Resolve CSS variables in a live SVG (the engine's picture) so it renders on its own. */
+/** The engine's live picture as standalone SVG text. CSS variables are resolved in the
+ *  serialised text, never by setting style attributes (which the page's CSP forbids). */
 export function standaloneSvg(el: SVGSVGElement): string {
   const root = getComputedStyle(document.documentElement);
-  const clone = el.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   const vb = el.viewBox.baseVal;
-  clone.setAttribute("width", String(vb?.width || el.clientWidth));
-  clone.setAttribute("height", String(vb?.height || el.clientHeight));
-  for (const node of [clone, ...clone.querySelectorAll("*")]) {
-    for (const a of [...node.attributes]) {
-      if (a.value.includes("var(")) a.value = a.value.replace(/var\((--[\w-]+)\)/g, (_, v) => root.getPropertyValue(v).trim() || "#2a2420");
-    }
-    const st = (node as SVGElement).getAttribute("style");
-    if (st?.includes("var(")) (node as SVGElement).setAttribute("style", st.replace(/var\((--[\w-]+)\)/g, (_, v) => root.getPropertyValue(v).trim()));
-  }
-  return new XMLSerializer().serializeToString(clone);
+  const w = vb?.width || el.clientWidth;
+  const h = vb?.height || el.clientHeight;
+  let text = new XMLSerializer().serializeToString(el);
+  text = text.replace(/var\((--[\w-]+)\)/g, (_, v: string) => root.getPropertyValue(v).trim() || "#2a2420");
+  text = text.replace(/^<svg\b/, `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"`);
+  return text;
 }
 
 async function svgToImage(svg: string): Promise<HTMLImageElement> {

@@ -968,3 +968,27 @@ body {
   font-size: 0.88rem;
   color: var(--ll-check-ink);
 }
+
+/* ---- install and update ------------------------------------------------- */
+.install {
+  max-width: 560px;
+}
+.install-note {
+  background: var(--ll-pad);
+  box-shadow: var(--ll-shadow-pad);
+  padding: 10px 14px;
+  margin: 10px 0;
+}
+.install-note p {
+  margin: 6px 0;
+}
+.install-result {
+  color: var(--ll-pencil-text);
+}
+.install .le-actions {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.btn.update {
+  background: var(--ll-sticky-green);
+}

@@ -1,11 +1,40 @@
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
+
+// Content Security Policy for the built, static app. The page may talk only to itself, Meta
+// and ElevenLabs (any regional host). Pyodide runs in a worker, so the page itself needs no eval.
+// Set MB_ALLOW_LOCAL_APIS=1 at build time to also allow localhost stand-ins for testing.
+const API = "https://api.meta.ai https://*.elevenlabs.io wss://*.elevenlabs.io https://api.elevenlabs.io wss://api.elevenlabs.io";
+const LOCAL = process.env.MB_ALLOW_LOCAL_APIS === "1" ? " http://localhost:* ws://localhost:*" : "";
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "worker-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  `connect-src 'self' ${API}${LOCAL}`,
+  "media-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join("; ");
+
+function csp(): Plugin {
+  return {
+    name: "math-board-csp",
+    apply: "build",
+    transformIndexHtml: (html) => html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+  };
+}
 
 export default defineConfig({
   base: "./",
   plugins: [
+    csp(),
     react(),
     tailwindcss(),
     VitePWA({

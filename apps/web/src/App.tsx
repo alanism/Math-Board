@@ -7,6 +7,8 @@ import type { Problem } from "./model/types";
 import { Board } from "./ui/Board";
 import { KeysDialog } from "./ui/KeysDialog";
 import { MascotAvatar, MascotPicker, ModeSwitch } from "./ui/MascotBar";
+import { InstallDialog } from "./ui/InstallDialog";
+import { applyUpdate, hasUpdate, isInstalled, onPwaChange } from "./pwa";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type AiSettings } from "./tutor/keys";
 
 const WARMUP = fromFrame(FRAMES[0]); // recipe: 300 g for 4 → 450 g for 6
@@ -22,6 +24,9 @@ export function App() {
   const [settings, setSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
   const [keysOpen, setKeysOpen] = useState(false);
   const [pickingMascot, setPickingMascot] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const [, setPwaTick] = useState(0);
+  useEffect(() => onPwaChange(() => setPwaTick((n) => n + 1)), []);
   const changeSettings = (change: Partial<AiSettings>) =>
     setSettings((s) => {
       const next = { ...s, ...change };
@@ -222,6 +227,14 @@ export function App() {
         </span>
         <ModeSwitch mode={settings.mode} onChange={(mode) => changeSettings({ mode })} />
         <div className="topbar-actions">
+          {hasUpdate() && (
+            <button type="button" className="btn update" onClick={() => void applyUpdate()} title="A new version of Math Board is ready">
+              Update ready · reload
+            </button>
+          )}
+          {!isInstalled() && (
+            <button type="button" className="btn" onClick={() => setInstallOpen(true)}>Install</button>
+          )}
           <button type="button" className="btn btn-primary" onClick={() => setPicking(true)}>New problem</button>
           <button type="button" className="btn" onClick={() => setKeysOpen(true)} title="Your Meta and ElevenLabs keys">
             Keys{settings.metaKey ? "" : " ·"}
@@ -275,6 +288,7 @@ export function App() {
       </div>
 
       {picking && <FramePicker onPick={addProblem} onClose={() => setPicking(false)} />}
+      {installOpen && <InstallDialog onClose={() => setInstallOpen(false)} />}
       {pickingMascot && <MascotPicker current={settings.mascot} onPick={(mascot) => changeSettings({ mascot })} onClose={() => setPickingMascot(false)} />}
       {keysOpen && (
         <KeysDialog

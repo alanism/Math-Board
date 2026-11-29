@@ -24,6 +24,14 @@ npm run build      # static files in apps/web/dist, no server needed
 
 You also need [uv](https://docs.astral.sh/uv/) for the Python package.
 
+## Install and security
+
+- **Install** in the top bar opens one short note for parents, then the browser's own install prompt (Chrome, Edge, ChromeOS). Where there's no prompt, the note says where to find install: Safari's Add to Dock or Add to Home Screen. Firefox can't install web apps, but the app works fully in a tab. No administrator password is needed. Nothing inside the app repeats the note.
+- **Updates:** a new version waits until you press **Update ready · reload**.
+- **Content Security Policy:** the built page allows scripts and styles only from itself, and network calls only to itself, `api.meta.ai` and `*.elevenlabs.io`. No inline or eval code. Pyodide runs in a worker. The policy is `CSP` in `apps/web/vite.config.ts`, and `src/csp.test.ts` keeps it strict.
+- `public/_headers` adds `frame-ancestors 'none'`, `nosniff`, `no-referrer` and a microphone-only-here Permissions-Policy for hosts that read it (Netlify, Cloudflare Pages).
+- **Testing the built app against local stand-ins:** build with `MB_ALLOW_LOCAL_APIS=1 npm run build`, which adds `localhost` to `connect-src`.
+
 ## Layout
 
 | Path | What |
