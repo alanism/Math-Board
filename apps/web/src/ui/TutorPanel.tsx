@@ -123,7 +123,10 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
                 <p><strong>Proposed frame:</strong> {t.frame.title}. Unknown: {t.frame.want}.</p>
                 <ul>
                   {t.frame.knowns.map((k) => (
-                    <li key={k.id}>{k.label}: {k.value} {k.unit}</li>
+                    <li key={k.id} className={t.frame!.unverified.includes(k.id) ? "unverified" : undefined}>
+                      {k.label}: {k.value} {k.unit}
+                      {t.frame!.unverified.includes(k.id) && <span className="guard-note"> (not in your words: check it)</span>}
+                    </li>
                   ))}
                   {t.frame.missing.map((m, j) => (
                     <li key={`m${j}`} className="missing">? {m} (not given)</li>

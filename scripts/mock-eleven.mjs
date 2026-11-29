@@ -26,7 +26,7 @@ function tone(ms) {
   return buf.toString("base64");
 }
 
-export function startMockEleven(port = 8788, { sayExtra = "" } = {}) {
+export function startMockEleven(port = 8788, { sayExtra = "", calc = recipe } = {}) {
   const server = createServer((req, res) => {
     const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
     if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
@@ -70,7 +70,7 @@ export function startMockEleven(port = 8788, { sayExtra = "" } = {}) {
             send({ type: "input_audio_buffer.speech_stopped" });
             send({ type: "conversation.item.input_audio_transcription.completed", item_id: "u1", transcript: "How much flour do I need for 6 people?" });
             send({ type: "response.created" });
-            send({ type: "response.output_item.done", item: { id: "f1", type: "function_call", status: "completed", call_id: "call_1", name: "calculate", arguments: JSON.stringify(recipe) } });
+            send({ type: "response.output_item.done", item: { id: "f1", type: "function_call", status: "completed", call_id: "call_1", name: "calculate", arguments: JSON.stringify(calc) } });
             send({ type: "response.done", response: { status: "completed" } });
           }
         } else if (e.type === "conversation.item.create" && e.item?.type === "function_call_output") {

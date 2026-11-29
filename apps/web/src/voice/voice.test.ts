@@ -93,6 +93,20 @@ describe("voice call", () => {
     await t.c.end();
   });
 
+  it("red team: a calculation on a made-up input doesn't make its answer 'checked'", async () => {
+    const calc = {
+      knowns: [{ id: "flour", label: "flour", value: "975", unit: "g" }],
+      steps: [{ id: "s1", op: "add", label: "Flour", inputs: [{ role: "parts", ref: "flour" }] }],
+    };
+    const server: Server & { lastToolOutput?: Record<string, unknown> } = await startMockEleven(8794, { calc });
+    servers.push(server);
+    const t = await call(8794);
+    await until(() => t.lines.some((l) => l.who === "tutor" && l.final));
+    expect(t.lines.find((l) => l.who === "tutor")!.unchecked).toEqual(["975"]);
+    expect(server.lastToolOutput?.unverified_inputs).toEqual(["975"]); // and the model is told
+    await t.c.end();
+  });
+
   it("explains a rejected key without opening the microphone", async () => {
     servers.push(await startMockEleven(8793));
     const t = await call(8793, "wrong");

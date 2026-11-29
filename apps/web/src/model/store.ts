@@ -52,7 +52,12 @@ export function exportBoard(problems: Problem[]): BoardExport {
 }
 
 /** Validate an imported file. Results are dropped so every number is recalculated. */
+const MAX_FILE = 5_000_000; // characters; a real board is a few hundred KB at most
+const MAX_PROBLEMS = 500;
+const cut = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : v);
+
 export function parseImport(text: string): Problem[] {
+  if (text.length > MAX_FILE) throw new Error("That file is too big to be a Math Board export.");
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -63,15 +68,21 @@ export function parseImport(text: string): Problem[] {
   if (d.app !== "math-board" || d.version !== BOARD_VERSION || !Array.isArray(d.problems)) {
     throw new Error("That file isn't a Math Board export this version can read.");
   }
+  if (d.problems.length > MAX_PROBLEMS) throw new Error(`That file has more than ${MAX_PROBLEMS} problems.`);
   return d.problems.map((p, i) => {
     const ok =
       p && typeof p.id === "string" && typeof p.title === "string" && typeof p.issue === "string" &&
       Array.isArray(p.knowns) && Array.isArray(p.steps) && typeof p.rev === "number" &&
+      p.knowns.length <= 32 && p.steps.length <= 12 &&
       p.knowns.every((x) => x && typeof x.id === "string" && typeof x.value === "string" && typeof x.unit === "string");
     if (!ok) throw new Error(`Problem ${i + 1} in that file is incomplete.`);
     const now = Date.now();
     return forImport({
       ...p,
+      title: cut(p.title, 200) as string,
+      issue: cut(p.issue, 4000) as string,
+      knowns: p.knowns.map((k) => ({ ...k, id: k.id.slice(0, 40), label: String(cut(k.label, 80) ?? ""), value: k.value.slice(0, 40), unit: k.unit.slice(0, 24) })),
+      yourAnswer: cut(p.yourAnswer, 200) as string | undefined,
       hintsShown: p.hintsShown ?? 0,
       want: p.want ?? "",
       kindId: p.kindId ?? "",

@@ -5,7 +5,7 @@ import type { EngineOk, EngineRequest, EngineResponse } from "../engine/protocol
 import { toRequest } from "../model/plan";
 import type { Problem } from "../model/types";
 import { applyFrame, parseFrame, type FrameProposal } from "./frame";
-import { allowedFrom, guard } from "./guard";
+import { allowedFrom, guard, ungrounded } from "./guard";
 import type { ChatMessage, ChatReply, ChatRequest } from "./meta";
 import { contextBlock, developerPrompt, type Share, type TutorMode } from "./prompt";
 import { CALCULATE, DRAW_ON_BOARD, PROPOSE_FRAME, normalizeKnowns, normalizeSteps } from "./tools";
@@ -18,7 +18,7 @@ export interface TutorTurn {
   reply: string; // after the guard
   hidden: string[];
   leakedAnswer: boolean;
-  frame?: FrameProposal & { check: EngineResponse };
+  frame?: FrameProposal & { check: EngineResponse; unverified: string[] }; // unverified: ids of knowns not in the user's words
   frameError?: string;
   calculations: number;
   model: string;
@@ -71,7 +71,9 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
       const forbidden = mode === "hint" && engine ? engine.answer.value : undefined;
       const teaching = mode === "hint" || mode === "frame" || mode === "draw"; // tiny made-up cases are allowed
       const g = guard(r.message.content ?? "", allowed, forbidden, teaching ? 12 : 3);
-      return { mode, question: ask, reply: g.text.trim(), hidden: g.hidden, leakedAnswer: g.leakedAnswer, frame, frameError, calculations, model, drawing, drawn };
+      // An empty answer (often the model's reasoning used up its budget) is said, not shown blank.
+      const reply = g.text.trim() || "The tutor didn't finish an answer. Try again, or ask more simply.";
+      return { mode, question: ask, reply, hidden: g.hidden, leakedAnswer: g.leakedAnswer, frame, frameError, calculations, model, drawing, drawn };
     }
     messages.push({ role: "assistant", content: r.message.content ?? null, tool_calls: calls });
     for (const call of calls) {
@@ -84,10 +86,13 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
       }
       if (call.function.name === "calculate") {
         calculations++;
-        const out = await deps.evaluate(toEngineRequest(args));
-        if (out.ok && mode !== "hint") trusted.push(JSON.stringify(out));
-        if (out.ok && mode === "hint") trusted.push(JSON.stringify(out.knowns)); // intermediate checks stay private
-        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(compact(out)) });
+        const req = toEngineRequest(args);
+        const out = await deps.evaluate(req);
+        // Only a result built from the user's numbers is "checked". In a hint, results stay private.
+        const loose = ungrounded(Object.values(req.knowns).map((k) => k.value), allowedFrom(...trusted));
+        if (out.ok && mode !== "hint" && !loose.length) trusted.push(JSON.stringify(out));
+        const note = loose.length ? { unverified_inputs: loose, note: "These inputs are not the user's numbers or earlier results, so this result is not checked and will be hidden. Ask the user for the real value instead." } : {};
+        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ ...compact(out), ...note }) });
       } else if (call.function.name === "propose_frame" && mode === "frame") {
         const parsed = parseFrame(args);
         if (!parsed.ok) {
@@ -97,9 +102,12 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
         }
         const preview = { ...p, ...applyFrame(p, parsed.frame), id: p.id, rev: 0 } as Problem;
         const check = await deps.evaluate(toRequest(preview));
-        frame = { ...parsed.frame, check };
+        // A proposed known the user never said is shown as "check this", and isn't trusted.
+        const said = allowedFrom(...trusted);
+        const unverified = parsed.frame.knowns.filter((k) => k.value.trim() && ungrounded([k.value], said).length).map((k) => k.id);
+        frame = { ...parsed.frame, check, unverified };
         frameError = check.ok || parsed.frame.missing.length ? undefined : check.error;
-        trusted.push(JSON.stringify(parsed.frame.knowns));
+        trusted.push(JSON.stringify(parsed.frame.knowns.filter((k) => !unverified.includes(k.id)).map((k) => k.value)));
         messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(check.ok ? { ok: true, shape: check.shape, kind: check.kind } : { ok: false, error: check.error }) });
       } else if (call.function.name === "draw_on_board" && canDraw) {
         const before = drawing ?? p.sketch ?? EMPTY_SKETCH;

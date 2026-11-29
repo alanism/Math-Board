@@ -39,22 +39,26 @@ export function developerPrompt(mode: TutorMode, m?: Mascot): string {
   return [persona(m), TEACHING, MODE[mode]].filter(Boolean).join("\n\n");
 }
 
-/** Only what the user chose to share from this one problem; never the rest of the board. */
+/** Board text on one line, so a label can't pose as a new section of the instructions. */
+const line = (t: string, max = 200) => t.replace(/\s+/g, " ").trim().slice(0, max);
+
+/** Only what the user chose to share from this one problem; never the rest of the board.
+ *  Free text (the issue, labels, the user's answer) is quoted, so it reads as data. */
 export function contextBlock(p: Problem, share: Share, engine?: EngineOk, includeAnswer = false): string {
   const parts: string[] = [];
-  if (share.issue) parts.push(`Issue (in the user's words): ${p.issue.trim() || "(empty)"}`);
+  if (share.issue) parts.push(`Issue (in the user's words, quoted): ${p.issue.trim() ? JSON.stringify(p.issue.trim().slice(0, 4000)) : "(empty)"}`);
   if (share.knowns) {
-    const ks = p.knowns.map((k) => `- ${k.id}: ${k.label} = ${k.value} ${k.unit}`.trimEnd()).join("\n");
+    const ks = p.knowns.map((k) => `- ${line(k.id, 40)}: ${line(k.label, 80)} = ${line(k.value, 40)} ${line(k.unit, 24)}`.trimEnd()).join("\n");
     parts.push(`Knowns:\n${ks || "(none yet)"}`);
-    parts.push(`Unknown: ${p.want || "(not named)"}`);
-    const plan = p.steps.map((s, i) => `${i + 1}. ${s.label} — ${s.op}(${Object.entries(s.inputs).map(([r, v]) => `${r}=${Array.isArray(v) ? v.join("+") : v}`).join(", ")})`).join("\n");
+    parts.push(`Unknown: ${line(p.want) || "(not named)"}`);
+    const plan = p.steps.map((s, i) => `${i + 1}. ${line(s.label, 80)} — ${s.op}(${Object.entries(s.inputs).map(([r, v]) => `${r}=${Array.isArray(v) ? v.join("+") : v}`).join(", ")})`).join("\n");
     parts.push(`Current plan (${p.steps.length === 1 ? "one step" : `${p.steps.length} steps`}):\n${plan}`);
     if (includeAnswer && engine) parts.push(`Engine's checked answer: ${engine.answer.display}`);
   }
   if (share.drawing) {
     parts.push(`The board as JSON (the attached image shows the same drawing with a coordinate grid, and the engine's picture on the right):\n${JSON.stringify(boardJson(p, engine, includeAnswer))}`);
   }
-  if (p.yourAnswer?.trim()) parts.push(`The user's own answer: ${p.yourAnswer.trim()}`);
+  if (p.yourAnswer?.trim()) parts.push(`The user's own answer: ${JSON.stringify(line(p.yourAnswer, 200))}`);
   return parts.length ? `Shared from the board:\n${parts.join("\n\n")}` : "The user shared nothing from the board.";
 }
 

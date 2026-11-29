@@ -30,13 +30,23 @@ export function allowedFrom(...sources: string[]): string[] {
 }
 
 /** Whole numbers up to `smallMax` pass: "step 2" always (3), and in hints and framing the
- *  tiny made-up cases a tutor uses to teach ("try 4 loaves first", 12). */
+ *  tiny made-up cases a tutor uses to teach ("try 4 loaves first", 12).
+ *  Numbers written as words ("four hundred sixty grams") get the same check: if the word
+ *  form hides a number the digits pass didn't, the reply is shown with digits, masked. */
 export function guard(reply: string, allowed: string[], forbiddenAnswer?: string, smallMax = 3): GuardResult {
+  const digits = guardDigits(reply, allowed, forbiddenAnswer, smallMax);
+  const spoken = wordsToDigits(reply);
+  if (spoken === reply) return digits;
+  const words = guardDigits(spoken, allowed, forbiddenAnswer, smallMax);
+  return words.hidden.length > digits.hidden.length || (words.leakedAnswer && !digits.leakedAnswer) ? words : digits;
+}
+
+function guardDigits(reply: string, allowed: string[], forbiddenAnswer: string | undefined, smallMax: number): GuardResult {
   const small = (n: string) => /^\d+$/.test(n) && Number(n) <= smallMax;
   const hidden: string[] = [];
   let leakedAnswer = false;
   const text = reply.replace(NUMBER, (raw) => {
-    const n = clean(raw);
+    const n = clean(raw).replace(/^\$/, "");
     if (forbiddenAnswer && sameNumber(n, forbiddenAnswer) === true) {
       leakedAnswer = true;
       hidden.push(raw);
@@ -47,6 +57,21 @@ export function guard(reply: string, allowed: string[], forbiddenAnswer?: string
     return "▢";
   });
   return { text, hidden, leakedAnswer };
+}
+
+/** Everyday constants a calculation may use without the user saying them. */
+const CONSTANTS = ["7", "12", "24", "52", "60", "100", "365", "1000"];
+
+/** The inputs of a tool call that are neither the user's numbers, earlier engine results,
+ *  small counts, nor everyday constants. A result built on any of them proves nothing, so
+ *  it must not make its numbers "checked". (Red team, 30 Nov 2026: a model could call
+ *  calculate with knowns it made up and so launder any number past the guard.) */
+export function ungrounded(values: string[], allowed: string[], smallMax = 12): string[] {
+  return values.filter((v) => {
+    const n = clean(v).replace(/^\$/, "");
+    if (/^\d+$/.test(n) && Number(n) <= smallMax) return false;
+    return ![...allowed, ...CONSTANTS].some((a) => sameNumber(n, a) === true);
+  });
 }
 
 // ---- spoken numbers ----------------------------------------------------------------

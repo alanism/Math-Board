@@ -5,7 +5,7 @@
 // 3. Stream microphone audio; play the voice; run `calculate` locally when the model asks;
 //    guard every spoken number against what the user said or the engine calculated.
 import type { EngineRequest, EngineResponse } from "../engine/protocol";
-import { allowedFrom, guard, wordsToDigits } from "../tutor/guard";
+import { allowedFrom, guard, ungrounded, wordsToDigits } from "../tutor/guard";
 import { CALCULATE } from "../tutor/tools";
 import { toEngineRequest } from "../tutor/tutor";
 import type { AudioIO } from "./audio";
@@ -220,13 +220,17 @@ export class VoiceCall {
     if (name !== "calculate") output = { ok: false, error: "Unknown tool." };
     else {
       try {
-        const res = await this.deps.evaluate(toEngineRequest(JSON.parse(args)));
+        const req = toEngineRequest(JSON.parse(args));
+        const res = await this.deps.evaluate(req);
+        // A result built on numbers nobody said proves nothing: don't let it make them "checked".
+        const loose = ungrounded(Object.values(req.knowns).map((k) => k.value), allowedFrom(...this.trusted.map(wordsToDigits)));
         if (res.ok) {
-          this.trusted.push(JSON.stringify(res));
+          if (!loose.length) this.trusted.push(JSON.stringify(res));
           this.calculations++;
           this.lastCalcAt = Date.now();
           this.ev.onCalculation(this.calculations);
-          output = { ok: true, answer: res.answer, steps: res.steps.map((s) => ({ label: s.label, result: s.result.display, say: s.say })) };
+          const note = loose.length ? { unverified_inputs: loose, note: "These inputs are not the user's numbers, so this result is not checked. Ask the user for the real value instead of saying it." } : {};
+          output = { ok: true, answer: res.answer, steps: res.steps.map((s) => ({ label: s.label, result: s.result.display, say: s.say })), ...note };
         } else output = res;
       } catch {
         output = { ok: false, error: "The arguments were not valid JSON." };
