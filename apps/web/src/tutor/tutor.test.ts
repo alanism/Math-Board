@@ -177,6 +177,13 @@ describe("spoken numbers", () => {
     expect(wordsToDigits("twenty-five percent")).toBe("25 percent");
     expect(wordsToDigits("one thousand eight hundred")).toBe("1800");
   });
+  it("reads spoken money and decimals", async () => {
+    const { wordsToDigits } = await import("./guard");
+    expect(wordsToDigits("Each order cost us seven dollars and fifty cents.")).toBe("Each order cost us $7.50.");
+    expect(wordsToDigits("twelve dollars")).toBe("$12");
+    expect(wordsToDigits("The floor is ten point zero eight square meters")).toBe("The floor is 10.08 square meters");
+  });
+
   it("flags a spoken number the engine didn't give", async () => {
     const { wordsToDigits } = await import("./guard");
     expect(guard(wordsToDigits("You need nine cans."), allowedFrom('{"value":"8"}')).hidden).toEqual(["9"]);

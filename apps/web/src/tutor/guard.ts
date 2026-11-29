@@ -21,13 +21,18 @@ function clean(n: string): string {
 /** Collect every number appearing in trusted text (user input, engine output). */
 export function allowedFrom(...sources: string[]): string[] {
   const out = new Set<string>();
-  for (const s of sources) for (const n of numbersIn(s)) out.add(clean(n));
+  for (const s of sources)
+    for (const n of numbersIn(s)) {
+      out.add(clean(n));
+      out.add(clean(n).replace(/^-/, "")); // "fell by 20%" is the engine's -20, said in words
+    }
   return [...out];
 }
 
-const small = (n: string) => /^\d+$/.test(n) && Number(n) <= 3; // "step 2", "3 steps": too small to mislead
-
-export function guard(reply: string, allowed: string[], forbiddenAnswer?: string): GuardResult {
+/** Whole numbers up to `smallMax` pass: "step 2" always (3), and in hints and framing the
+ *  tiny made-up cases a tutor uses to teach ("try 4 loaves first", 12). */
+export function guard(reply: string, allowed: string[], forbiddenAnswer?: string, smallMax = 3): GuardResult {
+  const small = (n: string) => /^\d+$/.test(n) && Number(n) <= smallMax;
   const hidden: string[] = [];
   let leakedAnswer = false;
   const text = reply.replace(NUMBER, (raw) => {
@@ -70,9 +75,20 @@ function parseRun(run: string): number | null {
   return total + current;
 }
 
+const DIGIT_WORDS: Record<string, string> = { zero: "0", oh: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
+
 export function wordsToDigits(text: string): string {
-  return text.replace(RUN, (run) => {
+  // After "point", digits are said one at a time: "point zero eight" is .08, not .8.
+  const pre = text.replace(/\bpoint((?:[\s-]+(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b)+)/gi, (_, ds: string) =>
+    "point " + ds.trim().split(/[\s-]+/).map((w) => DIGIT_WORDS[w.toLowerCase()]).join(""),
+  );
+  let out = pre.replace(RUN, (run) => {
     const n = parseRun(run);
     return n === null ? run : String(n);
   });
+  // "7 dollars and 50 cents" → "$7.50"
+  out = out.replace(/\b(\d+) dollars?(?:,? and (\d{1,2}) cents?)?/gi, (_, d: string, c?: string) => `$${d}${c ? "." + c.padStart(2, "0") : ""}`);
+  // "10 point 0 8" → "10.08" (digits said one by one after "point")
+  out = out.replace(/\b(\d+) point (\d+)\b/gi, (_, w: string, f: string) => `${w}.${f}`);
+  return out;
 }

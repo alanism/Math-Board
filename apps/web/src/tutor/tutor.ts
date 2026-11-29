@@ -55,6 +55,7 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
   let drawing: Sketch | undefined;
   const drawn: string[] = [];
   const trusted: string[] = [ask, JSON.stringify(p.knowns.map((k) => k.value))];
+  if (share.issue) trusted.push(p.issue); // the user's own numbers, in their own words
   if (engine && mode !== "hint") trusted.push(JSON.stringify(engine));
   let frame: TutorTurn["frame"];
   let frameError: string | undefined;
@@ -68,7 +69,8 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
     if (!calls.length) {
       const allowed = allowedFrom(...trusted);
       const forbidden = mode === "hint" && engine ? engine.answer.value : undefined;
-      const g = guard(r.message.content ?? "", allowed, forbidden);
+      const teaching = mode === "hint" || mode === "frame" || mode === "draw"; // tiny made-up cases are allowed
+      const g = guard(r.message.content ?? "", allowed, forbidden, teaching ? 12 : 3);
       return { mode, question: ask, reply: g.text.trim(), hidden: g.hidden, leakedAnswer: g.leakedAnswer, frame, frameError, calculations, model, drawing, drawn };
     }
     messages.push({ role: "assistant", content: r.message.content ?? null, tool_calls: calls });

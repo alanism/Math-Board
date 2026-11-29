@@ -31,7 +31,7 @@ export const MASCOTS: Mascot[] = [
     animal: "Sand Kitten",
     voiceName: "Lauren",
     voiceId: "DODLEQrClDo8wCz460ld",
-    manner: "Curious and playful. Ask 'what if…' questions and try a smaller case before the real one.",
+    manner: "Curious and playful. Ask 'what if…' questions about the user's own numbers, and try a smaller case when giving a hint.",
     blurb: "Curious. Asks 'what if…' and tries a smaller case.",
   },
   {

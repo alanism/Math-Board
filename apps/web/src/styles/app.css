@@ -992,3 +992,19 @@ body {
 .btn.update {
   background: var(--ll-sticky-green);
 }
+
+/* ---- evals page ---------------------------------------------------------- */
+.evals {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+  background: var(--ll-paper);
+  min-height: 100vh;
+}
+.eval-run {
+  margin: 16px 0;
+}
+.eval-run td {
+  font-size: 0.85rem;
+  vertical-align: top;
+}

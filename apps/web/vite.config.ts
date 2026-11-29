@@ -60,5 +60,6 @@ export default defineConfig({
     }),
   ],
   worker: { format: "es" },
+  build: { rollupOptions: { input: { main: "index.html", evals: "evals.html" } } },
   test: { environment: "node", testTimeout: 60_000 },
 });

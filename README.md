@@ -24,6 +24,15 @@ npm run build      # static files in apps/web/dist, no server needed
 
 You also need [uv](https://docs.astral.sh/uv/) for the Python package.
 
+## Tutor evals
+
+Open `evals.html` on the same address as the app (for example `http://localhost:4173/evals.html`). It uses the keys saved in Math Board.
+
+- **Typed:** 56 cases across scaling, percent change (including decreases), area with whole boxes, money per one, margins with packs, multi-step paint, walkways, sharing, hints, framing from the user's words alone, and ambiguous starting points.
+- **Voice:** 8 answer-type questions typed into live calls; the tutor answers out loud.
+- **Grading is by fixed rules, not by another model.** The engine's number must be stated (digits or words, "seven dollars and fifty cents" included). No uncalculated number may appear. Hints must not give the answer. Frames must check out in the engine. An ambiguous starting point must be asked about.
+- **Records:** each run records the model, the companion, the prompt version (a hash of the instructions) and the engine version, and can be downloaded as JSON. `src/evals/evals.test.ts` checks in CI that every case's story matches its board, every board calculates, and every grader catches its failure.
+
 ## Install and security
 
 - **Install** in the top bar opens one short note for parents, then the browser's own install prompt (Chrome, Edge, ChromeOS). Where there's no prompt, the note says where to find install: Safari's Add to Dock or Add to Home Screen. Firefox can't install web apps, but the app works fully in a tab. No administrator password is needed. Nothing inside the app repeats the note.

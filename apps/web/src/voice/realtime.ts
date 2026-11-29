@@ -19,7 +19,11 @@ export interface Line {
   text: string;
   final: boolean;
   unchecked?: string[]; // numbers the tutor said that the engine never calculated
+  at: number; // when this line last changed
 }
+
+/** ElevenLabs voices add expression tags like "[excited]" to transcripts; they aren't words. */
+export const stripTags = (t: string) => t.replace(/\[[a-z][a-z ]{0,20}\]\s*/gi, "").trim();
 
 export interface VoiceDeps {
   fetchImpl?: typeof fetch;
@@ -46,9 +50,13 @@ export interface VoiceEvents {
 export class VoiceCall {
   private ws: WebSocket | null = null;
   private lines: Line[] = [];
+  private raw = new Map<string, string>(); // transcript text as it streams, before tags are removed
   private trusted: string[];
   private calculations = 0;
   private handledCalls = new Set<string>();
+  responding = false; // between response.created and response.done
+  lastCalcAt = 0;
+  lastDoneAt = 0;
   state: CallState = "idle";
 
   constructor(private o: VoiceOptions, private deps: VoiceDeps, private ev: VoiceEvents) {
@@ -144,8 +152,9 @@ export class VoiceCall {
   private line(id: string, who: Line["who"], text: string, final: boolean) {
     const i = this.lines.findIndex((l) => l.id === id);
     // Spoken numbers arrive as words ("eight cans"); check them as numbers.
-    const unchecked = who === "tutor" && final ? guard(wordsToDigits(text), allowedFrom(...this.trusted.map(wordsToDigits))).hidden : undefined;
-    const next: Line = { id, who, text, final, unchecked: unchecked?.length ? unchecked : undefined };
+    const shown = who === "tutor" ? stripTags(text) : text;
+    const unchecked = who === "tutor" && final ? guard(wordsToDigits(shown), allowedFrom(...this.trusted.map(wordsToDigits))).hidden : undefined;
+    const next: Line = { id, who, text: shown, final, unchecked: unchecked?.length ? unchecked : undefined, at: Date.now() };
     this.lines = i < 0 ? [...this.lines, next] : this.lines.map((l, j) => (j === i ? next : l));
     this.ev.onLines(this.lines);
   }
@@ -162,6 +171,13 @@ export class VoiceCall {
       case "response.audio.delta":
         if (typeof e.delta === "string") this.deps.audio.play(pcm16ToFloat(fromBase64(e.delta)));
         break;
+      case "response.created":
+        this.responding = true;
+        break;
+      case "response.done":
+        this.responding = false;
+        this.lastDoneAt = Date.now();
+        break;
       case "input_audio_buffer.speech_started":
         this.deps.audio.interrupt(); // the user is talking: stop the voice at once
         break;
@@ -173,8 +189,9 @@ export class VoiceCall {
         break;
       case "response.output_audio_transcript.delta": {
         const id = String(e.item_id);
-        const prev = this.lines.find((l) => l.id === id)?.text ?? "";
-        this.line(id, "tutor", prev + String(e.delta ?? ""), false);
+        const raw = (this.raw.get(id) ?? "") + String(e.delta ?? "");
+        this.raw.set(id, raw);
+        this.line(id, "tutor", raw, false);
         break;
       }
       case "response.output_audio_transcript.done":
@@ -207,6 +224,7 @@ export class VoiceCall {
         if (res.ok) {
           this.trusted.push(JSON.stringify(res));
           this.calculations++;
+          this.lastCalcAt = Date.now();
           this.ev.onCalculation(this.calculations);
           output = { ok: true, answer: res.answer, steps: res.steps.map((s) => ({ label: s.label, result: s.result.display, say: s.say })) };
         } else output = res;
@@ -216,6 +234,17 @@ export class VoiceCall {
     }
     this.send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output: JSON.stringify(output) } });
     this.send({ type: "response.create" });
+  }
+
+  /** Send a typed question into the live call (used by the voice eval; the answer is spoken). */
+  sendText(text: string) {
+    this.trusted.push(text);
+    this.send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
+    this.send({ type: "response.create" });
+  }
+
+  get calculationCount() {
+    return this.calculations;
   }
 
   setMuted(m: boolean) {

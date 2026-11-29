@@ -101,6 +101,14 @@ describe("voice call", () => {
   });
 });
 
+describe("transcript tags", () => {
+  it("removes ElevenLabs expression tags from what is shown", async () => {
+    const { stripTags } = await import("./realtime");
+    expect(stripTags("[excited] It went up by twenty five percent. [happy] What if…")).toBe("It went up by twenty five percent. What if…");
+    expect(stripTags("Use [brackets] sparingly")).toBe("Use sparingly");
+  });
+});
+
 describe("pcm", () => {
   it("round-trips samples through PCM16 and base64", () => {
     const s = new Float32Array([0, 0.5, -0.5, 0.999, -1]);
