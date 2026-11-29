@@ -6,6 +6,7 @@ import { loadSettings, type AiSettings } from "../tutor/keys";
 import { CASES, VOICE_CASE_IDS } from "./cases";
 import type { CaseResult, RunRecord } from "./grade";
 import { runText, runVoice } from "./run";
+import { summarise } from "./grade";
 import "../styles/app.css";
 
 declare global {
@@ -41,6 +42,25 @@ function Evals() {
     }
   };
 
+  /** Re-run only the failed typed cases (after a network blip) and merge them into the record. */
+  const rerunFailed = async () => {
+    const prev = runs.text;
+    if (!s || !prev) return;
+    const failed = prev.results.filter((r) => !r.pass).map((r) => r.id);
+    if (!failed.length) return;
+    setBusy(true);
+    try {
+      const part = await runText(s, (d, n, r) => setProgress(`re-run: ${d}/${n} · last ${r.id} ${r.pass ? "pass" : "FAIL"}`), failed);
+      const merged = prev.results.map((r) => part.results.find((x) => x.id === r.id) ?? r);
+      const rec = { ...summarise("text", part.model, part.mascot, part.engine || prev.engine, merged), at: part.at };
+      await putSetting("evals:text", rec);
+      setRuns((r) => ({ ...r, text: rec }));
+      setProgress("text: finished");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const download = (rec: RunRecord) => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(rec, null, 1)], { type: "application/json" }));
@@ -58,6 +78,7 @@ function Evals() {
       <p>
         <button type="button" className="btn btn-primary" disabled={busy || !s?.metaKey} onClick={() => void go("text")}>Run typed evals</button>{" "}
         <button type="button" className="btn" disabled={busy || !s?.elevenKey} onClick={() => void go("voice")}>Run voice evals</button>{" "}
+        <button type="button" className="btn" disabled={busy || !runs.text?.results.some((r) => !r.pass)} onClick={() => void rerunFailed()}>Re-run failed cases</button>{" "}
         <span role="status">{progress}</span>
       </p>
       {(["text", "voice"] as const).map((k) => {

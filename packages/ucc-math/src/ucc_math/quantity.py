@@ -57,6 +57,9 @@ def show(value: Fraction, unit: Unit) -> str:
     if unit is NONE or unit.symbol == "":
         return number
     if unit.symbol == "%":
+        if " (about " in number:
+            exact, approx = number.split(" (about ")
+            return f"{exact}% (about {approx.rstrip(')')}%)"
         return f"{number}%"
     return f"{number} {unit.symbol}"
 

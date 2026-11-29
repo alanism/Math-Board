@@ -37,7 +37,8 @@ function board(frameId: string, values: Record<string, string> = {}, extra: Part
   const p = fromFrame(FRAMES.find((f) => f.id === frameId)!);
   const knowns: Known[] = p.knowns.map((k) => (k.id in values ? { ...k, value: values[k.id] } : k));
   const v = Object.fromEntries(knowns.map((k) => [k.id, k.value]));
-  return { ...p, id: `eval-${frameId}-${Object.values(values).join("-")}`, knowns, issue: ISSUE[frameId](v), ...extra };
+  const issue = ISSUE[frameId] ? ISSUE[frameId](v) : p.issue; // starters without variants keep their own story
+  return { ...p, id: `eval-${frameId}-${Object.values(values).join("-")}`, knowns, issue, ...extra };
 }
 
 function blank(issue: string): Problem {
@@ -101,6 +102,20 @@ for (const issue of [
   "One quote is $200 and the other is $250. What's the percent change between them?",
 ]) {
   add({ category: "ambiguous", mode: "ask", critical: false, problem: blank(issue), question: issue, expect: { kind: "ask-back" } });
+}
+
+// 12. The newer starter problems, as written (8)
+for (const [frameId, question] of [
+  ["l-floor", "How many boxes of flooring do I need?"],
+  ["budget", "How much is left each month?"],
+  ["cost-per-use", "What does each wear cost?"],
+  ["bulk", "How much cheaper per can is the bulk pack?"],
+  ["per-person", "What is the spending per resident?"],
+  ["margin", "What is our margin as a percentage of the price?"],
+  ["ad-compare", "How much cheaper is an order from ad B?"],
+  ["reading", "How many days will it take to finish?"],
+]) {
+  add({ category: "starters", mode: "ask", critical: true, problem: board(frameId), question, expect: { kind: "answer" } });
 }
 
 export const CASES: EvalCase[] = cases;

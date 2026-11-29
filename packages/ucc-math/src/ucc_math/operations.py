@@ -16,7 +16,7 @@ from fractions import Fraction
 from math import ceil
 from typing import Callable
 
-from .numbers import exact_text, friendly, part_words, times_words
+from .numbers import approx_text, exact_text, friendly, part_words, times_words
 from .quantity import Quantity, QuantityError, show
 from .units import NONE, Unit, by_symbol, parse_unit, side_of, square_of
 
@@ -144,7 +144,25 @@ def percent_of(whole: Quantity, percent: Quantity, **_: object) -> Outcome:
         ],
         math=[f"{_x(whole.value)} × {_x(p)} ÷ 100 = {_x(part.value)}"],
         kind="percent of an amount",
-        picture={"type": "part_of_whole", "whole": whole.as_json(), "part": part.as_json(), "percent": _x(p)},
+        picture={"type": "part_of_whole", "whole": whole.as_json(), "part": part.as_json(), "percent": _x(p), "ask": "part"},
+    )
+
+
+def as_percent(part: Quantity, whole: Quantity, **_: object) -> Outcome:
+    part_c = _same(whole, part, "The part and the whole must measure the same thing")
+    if whole.value == 0:
+        raise OperationError("A whole of 0 has no percentages.")
+    ratio = part_c.value / whole.value
+    pct = ratio * 100
+    return Outcome(
+        Quantity(pct, by_symbol("%")),
+        say=[
+            f"Out of {_n(whole)}, the part is {_n(part_c)}: {part_words(ratio)} of the whole.",
+            f"Out of every 100, that is {friendly(pct)}, so {show(pct, by_symbol('%'))}.",
+        ],
+        math=[f"{_x(part_c.value)} ÷ {_x(whole.value)} = {_x(ratio)}", f"{_x(ratio)} × 100 = {_x(pct)}%"],
+        kind="what percent of the whole",
+        picture={"type": "part_of_whole", "whole": whole.as_json(), "part": part_c.as_json(), "percent": approx_text(pct, 4), "ask": "percent"},
     )
 
 
@@ -217,7 +235,8 @@ def times(count: Quantity, each: Quantity, **_: object) -> Outcome:
 def share(total: Quantity, by: Quantity, **_: object) -> Outcome:
     if by.value == 0:
         raise OperationError("You can't share between 0.")
-    if _countlike(by):
+    same_noun = total.unit.dim == "count" and by.unit.dim == "count" and total.unit.symbol == by.unit.symbol
+    if _countlike(by) and not same_noun:
         each = Quantity(total.value / by.value, total.unit)
         noun = singular(by.unit.symbol) if by.unit.dim == "count" and by.unit.symbol else "each"
         return Outcome(
@@ -291,6 +310,7 @@ OPERATIONS: dict[str, tuple[Callable[..., Outcome], tuple[str, ...], tuple[str, 
     "scale": (scale, ("amount", "from_count", "to_count"), ()),
     "percent_change": (percent_change, ("original", "new"), ()),
     "percent_of": (percent_of, ("whole", "percent"), ()),
+    "as_percent": (as_percent, ("part", "whole"), ()),
     "add": (add, ("parts",), ()),
     "subtract": (subtract, ("whole", "part"), ()),
     "rectangle_area": (rectangle_area, ("length", "width"), ()),

@@ -4,6 +4,7 @@ export type OpName =
   | "scale"
   | "percent_change"
   | "percent_of"
+  | "as_percent"
   | "add"
   | "subtract"
   | "rectangle_area"

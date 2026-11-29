@@ -24,7 +24,7 @@ describe("eval cases", () => {
 
   it("every board's story matches its numbers", () => {
     for (const c of CASES.filter((x) => x.problem.steps.length)) {
-      for (const k of c.problem.knowns) expect(c.problem.issue, `${c.id}: ${k.id}`).toContain(k.value);
+      for (const k of c.problem.knowns) expect(c.problem.issue.replace(/,/g, ""), `${c.id}: ${k.id}`).toContain(k.value);
     }
   });
 

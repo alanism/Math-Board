@@ -1,85 +1,445 @@
 [
  {
   "name": "recipe 300 g for 4 servings, scaled to 6",
-  "request": {"v": 1, "rev": "r1",
-   "knowns": {"flour": {"value": "300", "unit": "g", "label": "flour"},
-              "serves": {"value": "4", "unit": "servings", "label": "recipe serves"},
-              "want": {"value": "6", "unit": "servings", "label": "servings wanted"}},
-   "steps": [{"id": "s1", "op": "scale", "label": "Flour for 6 servings",
-              "inputs": {"amount": "#flour", "from_count": "#serves", "to_count": "#want"}}]},
-  "answer": {"value": "450", "unit": "g", "display": "450 g"},
+  "request": {
+   "v": 1,
+   "rev": "r1",
+   "knowns": {
+    "flour": {
+     "value": "300",
+     "unit": "g",
+     "label": "flour"
+    },
+    "serves": {
+     "value": "4",
+     "unit": "servings",
+     "label": "recipe serves"
+    },
+    "want": {
+     "value": "6",
+     "unit": "servings",
+     "label": "servings wanted"
+    }
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "op": "scale",
+     "label": "Flour for 6 servings",
+     "inputs": {
+      "amount": "#flour",
+      "from_count": "#serves",
+      "to_count": "#want"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "450",
+   "unit": "g",
+   "display": "450 g"
+  },
   "shape": "one step",
-  "math": ["6 ÷ 4 = 1.5", "300 × 1.5 = 450"]
+  "math": [
+   "6 ÷ 4 = 1.5",
+   "300 × 1.5 = 450"
+  ]
  },
  {
   "name": "attendance 40 to 50 is +25%, never 20%",
-  "request": {"v": 1,
-   "knowns": {"before": {"value": "40", "unit": "people", "label": "last year"},
-              "after": {"value": "50", "unit": "people", "label": "this year"}},
-   "steps": [{"id": "growth", "op": "percent_change", "label": "Attendance growth",
-              "inputs": {"original": "#before", "new": "#after"}}]},
-  "answer": {"value": "25", "unit": "%", "display": "25%"},
+  "request": {
+   "v": 1,
+   "knowns": {
+    "before": {
+     "value": "40",
+     "unit": "people",
+     "label": "last year"
+    },
+    "after": {
+     "value": "50",
+     "unit": "people",
+     "label": "this year"
+    }
+   },
+   "steps": [
+    {
+     "id": "growth",
+     "op": "percent_change",
+     "label": "Attendance growth",
+     "inputs": {
+      "original": "#before",
+      "new": "#after"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "25",
+   "unit": "%",
+   "display": "25%"
+  },
   "shape": "one step",
-  "math": ["50 − 40 = 10", "10 ÷ 40 = 0.25", "0.25 × 100 = 25%"]
+  "math": [
+   "50 − 40 = 10",
+   "10 ÷ 40 = 0.25",
+   "0.25 × 100 = 25%"
+  ]
  },
  {
   "name": "banana bread: 2 loaves use 300 g, twelve loaves",
-  "request": {"v": 1,
-   "knowns": {"flour": {"value": "300", "unit": "g"}, "batch": {"value": "2", "unit": "loaves"},
-              "want": {"value": "12", "unit": "loaves"}},
-   "steps": [{"op": "scale", "inputs": {"amount": "#flour", "from_count": "#batch", "to_count": "#want"}}]},
-  "answer": {"value": "1800", "unit": "g", "display": "1,800 g"},
+  "request": {
+   "v": 1,
+   "knowns": {
+    "flour": {
+     "value": "300",
+     "unit": "g"
+    },
+    "batch": {
+     "value": "2",
+     "unit": "loaves"
+    },
+    "want": {
+     "value": "12",
+     "unit": "loaves"
+    }
+   },
+   "steps": [
+    {
+     "op": "scale",
+     "inputs": {
+      "amount": "#flour",
+      "from_count": "#batch",
+      "to_count": "#want"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "1800",
+   "unit": "g",
+   "display": "1,800 g"
+  },
   "shape": "one step"
  },
  {
   "name": "paint a room: 3 steps",
-  "request": {"v": 1,
-   "knowns": {"perimeter": {"value": "14", "unit": "m", "label": "distance around the room"},
-              "height": {"value": "2.5", "unit": "m", "label": "wall height"},
-              "openings": {"value": "4", "unit": "m²", "label": "door and window"},
-              "coats": {"value": "2", "unit": "coats"},
-              "can": {"value": "10", "unit": "m²", "label": "one can covers"}},
+  "request": {
+   "v": 1,
+   "knowns": {
+    "perimeter": {
+     "value": "14",
+     "unit": "m",
+     "label": "distance around the room"
+    },
+    "height": {
+     "value": "2.5",
+     "unit": "m",
+     "label": "wall height"
+    },
+    "openings": {
+     "value": "4",
+     "unit": "m²",
+     "label": "door and window"
+    },
+    "coats": {
+     "value": "2",
+     "unit": "coats"
+    },
+    "can": {
+     "value": "10",
+     "unit": "m²",
+     "label": "one can covers"
+    }
+   },
    "steps": [
-     {"id": "walls", "op": "rectangle_area", "label": "All walls, laid flat", "inputs": {"length": "#perimeter", "width": "#height"}},
-     {"id": "paintable", "op": "subtract", "label": "Wall to paint", "inputs": {"whole": "#walls", "part": "#openings"}},
-     {"id": "covered", "op": "times", "label": "Area to cover with all coats", "inputs": {"count": "#coats", "each": "#paintable"}},
-     {"id": "cans", "op": "round_up_packs", "label": "Cans to buy", "inputs": {"need": "#covered", "per_pack": "#can"}, "params": {"pack": "cans"}}]},
-  "answer": {"value": "7", "unit": "cans", "display": "7 cans"},
+    {
+     "id": "walls",
+     "op": "rectangle_area",
+     "label": "All walls, laid flat",
+     "inputs": {
+      "length": "#perimeter",
+      "width": "#height"
+     }
+    },
+    {
+     "id": "paintable",
+     "op": "subtract",
+     "label": "Wall to paint",
+     "inputs": {
+      "whole": "#walls",
+      "part": "#openings"
+     }
+    },
+    {
+     "id": "covered",
+     "op": "times",
+     "label": "Area to cover with all coats",
+     "inputs": {
+      "count": "#coats",
+      "each": "#paintable"
+     }
+    },
+    {
+     "id": "cans",
+     "op": "round_up_packs",
+     "label": "Cans to buy",
+     "inputs": {
+      "need": "#covered",
+      "per_pack": "#can"
+     },
+     "params": {
+      "pack": "cans"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "7",
+   "unit": "cans",
+   "display": "7 cans"
+  },
   "shape": "4 steps"
  },
  {
   "name": "sofa walkway: 240 cm room, 90 cm sofa, 60 cm shelf",
-  "request": {"v": 1,
-   "knowns": {"room": {"value": "240", "unit": "cm"}, "sofa": {"value": "90", "unit": "cm"}, "shelf": {"value": "60", "unit": "cm"}},
-   "steps": [{"id": "used", "op": "add", "inputs": {"parts": ["#sofa", "#shelf"]}},
-             {"id": "gap", "op": "subtract", "inputs": {"whole": "#room", "part": "#used"}}]},
-  "answer": {"value": "90", "unit": "cm", "display": "90 cm"},
+  "request": {
+   "v": 1,
+   "knowns": {
+    "room": {
+     "value": "240",
+     "unit": "cm"
+    },
+    "sofa": {
+     "value": "90",
+     "unit": "cm"
+    },
+    "shelf": {
+     "value": "60",
+     "unit": "cm"
+    }
+   },
+   "steps": [
+    {
+     "id": "used",
+     "op": "add",
+     "inputs": {
+      "parts": [
+       "#sofa",
+       "#shelf"
+      ]
+     }
+    },
+    {
+     "id": "gap",
+     "op": "subtract",
+     "inputs": {
+      "whole": "#room",
+      "part": "#used"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "90",
+   "unit": "cm",
+   "display": "90 cm"
+  },
   "shape": "2 steps"
  },
  {
   "name": "café: 21 L tea needed in 1 L packs with 10% buffer",
-  "request": {"v": 1,
-   "knowns": {"tea": {"value": "18.8", "unit": "L"}, "buffer": {"value": "10", "unit": "%"}, "pack": {"value": "1", "unit": "L"}},
-   "steps": [{"id": "extra", "op": "percent_of", "inputs": {"whole": "#tea", "percent": "#buffer"}},
-             {"id": "need", "op": "add", "inputs": {"parts": ["#tea", "#extra"]}},
-             {"id": "buy", "op": "round_up_packs", "inputs": {"need": "#need", "per_pack": "#pack"}, "params": {"pack": "packs"}}]},
-  "answer": {"value": "21", "unit": "packs", "display": "21 packs"},
+  "request": {
+   "v": 1,
+   "knowns": {
+    "tea": {
+     "value": "18.8",
+     "unit": "L"
+    },
+    "buffer": {
+     "value": "10",
+     "unit": "%"
+    },
+    "pack": {
+     "value": "1",
+     "unit": "L"
+    }
+   },
+   "steps": [
+    {
+     "id": "extra",
+     "op": "percent_of",
+     "inputs": {
+      "whole": "#tea",
+      "percent": "#buffer"
+     }
+    },
+    {
+     "id": "need",
+     "op": "add",
+     "inputs": {
+      "parts": [
+       "#tea",
+       "#extra"
+      ]
+     }
+    },
+    {
+     "id": "buy",
+     "op": "round_up_packs",
+     "inputs": {
+      "need": "#need",
+      "per_pack": "#pack"
+     },
+     "params": {
+      "pack": "packs"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "21",
+   "unit": "packs",
+   "display": "21 packs"
+  },
   "shape": "3 steps"
  },
  {
   "name": "ad cost per order: $120 across 16 orders",
-  "request": {"v": 1,
-   "knowns": {"spend": {"value": "120", "unit": "$"}, "orders": {"value": "16", "unit": "orders"}},
-   "steps": [{"op": "share", "inputs": {"total": "#spend", "by": "#orders"}}]},
-  "answer": {"value": "7.5", "unit": "$", "display": "$7.50"},
+  "request": {
+   "v": 1,
+   "knowns": {
+    "spend": {
+     "value": "120",
+     "unit": "$"
+    },
+    "orders": {
+     "value": "16",
+     "unit": "orders"
+    }
+   },
+   "steps": [
+    {
+     "op": "share",
+     "inputs": {
+      "total": "#spend",
+      "by": "#orders"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "7.5",
+   "unit": "$",
+   "display": "$7.50"
+  },
   "shape": "one step"
  },
  {
   "name": "unit mix: 1 kg plus 250 g",
-  "request": {"v": 1,
-   "knowns": {"a": {"value": "1", "unit": "kg"}, "b": {"value": "250", "unit": "g"}},
-   "steps": [{"op": "add", "inputs": {"parts": ["#a", "#b"]}}]},
-  "answer": {"value": "1.25", "unit": "kg", "display": "1.25 kg"},
+  "request": {
+   "v": 1,
+   "knowns": {
+    "a": {
+     "value": "1",
+     "unit": "kg"
+    },
+    "b": {
+     "value": "250",
+     "unit": "g"
+    }
+   },
+   "steps": [
+    {
+     "op": "add",
+     "inputs": {
+      "parts": [
+       "#a",
+       "#b"
+      ]
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "1.25",
+   "unit": "kg",
+   "display": "1.25 kg"
+  },
+  "shape": "one step"
+ },
+ {
+  "name": "margin: $8 profit on a $20 price is 40%",
+  "request": {
+   "v": 1,
+   "knowns": {
+    "price": {
+     "value": "20",
+     "unit": "$"
+    },
+    "cost": {
+     "value": "12",
+     "unit": "$"
+    }
+   },
+   "steps": [
+    {
+     "id": "profit",
+     "op": "subtract",
+     "inputs": {
+      "whole": "#price",
+      "part": "#cost"
+     }
+    },
+    {
+     "id": "margin",
+     "op": "as_percent",
+     "inputs": {
+      "part": "#profit",
+      "whole": "#price"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "40",
+   "unit": "%",
+   "display": "40%"
+  },
+  "shape": "2 steps",
+  "math": [
+   "8 ÷ 20 = 0.4",
+   "0.4 × 100 = 40%"
+  ]
+ },
+ {
+  "name": "rent is a third of income, shown exactly",
+  "request": {
+   "v": 1,
+   "knowns": {
+    "rent": {
+     "value": "1500",
+     "unit": "$"
+    },
+    "income": {
+     "value": "4500",
+     "unit": "$"
+    }
+   },
+   "steps": [
+    {
+     "op": "as_percent",
+     "inputs": {
+      "part": "#rent",
+      "whole": "#income"
+     }
+    }
+   ]
+  },
+  "answer": {
+   "value": "100/3",
+   "unit": "%",
+   "display": "33 1/3% (about 33.333%)"
+  },
   "shape": "one step"
  }
 ]

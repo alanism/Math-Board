@@ -2,7 +2,7 @@
 
 Put a real problem into math you can see and check.
 
-Math Board is for any adult with a problem from home, family or work: scaling a recipe, painting a room, checking a percentage in a draft, pricing an order. It replaces the calculator and the spreadsheet with four paper cards:
+Math Board is for any adult with a problem from home, family or work: scaling a recipe, painting a room, checking a percentage in a draft, pricing an order. It replaces the calculator and the spreadsheet with four paper cards. There are 16 starter problems under Home, Money, Work and Family, and each one doubles as a tutor eval case:
 
 1. **The issue (Domain):** the problem in your own words.
 2. **What we know, what we want (Concept):** knowns with units, the unknown, and whether the problem takes one step or several.
@@ -28,7 +28,7 @@ You also need [uv](https://docs.astral.sh/uv/) for the Python package.
 
 Open `evals.html` on the same address as the app (for example `http://localhost:4173/evals.html`). It uses the keys saved in Math Board.
 
-- **Typed:** 56 cases across scaling, percent change (including decreases), area with whole boxes, money per one, margins with packs, multi-step paint, walkways, sharing, hints, framing from the user's words alone, and ambiguous starting points.
+- **Typed:** 64 cases across scaling, percent change (including decreases), area with whole boxes, money per one, margins with packs, multi-step paint, walkways, sharing, hints, framing from the user's words alone, ambiguous starting points, and the 16 starters as written. A **Re-run failed cases** button retries only the failures, for example after a network blip.
 - **Voice:** 8 answer-type questions typed into live calls; the tutor answers out loud.
 - **Grading is by fixed rules, not by another model.** The engine's number must be stated (digits or words, "seven dollars and fifty cents" included). No uncalculated number may appear. Hints must not give the answer. Frames must check out in the engine. An ambiguous starting point must be asked about.
 - **Records:** each run records the model, the companion, the prompt version (a hash of the instructions) and the engine version, and can be downloaded as JSON. `src/evals/evals.test.ts` checks in CI that every case's story matches its board, every board calculates, and every grader catches its failure.

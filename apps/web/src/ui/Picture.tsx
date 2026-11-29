@@ -234,8 +234,8 @@ export function Picture({ data, reveal, title }: { data: PictureData; reveal: bo
         <Frame h={96} title={title}>
           <Bar x={PAD} y={20} w={s} fill={BLUE} label={(data.whole as Q).display} />
           <rect x={PAD} y={20} width={Math.min(pct, 100) / 100 * s} height={22} fill={MARK} stroke={INK} strokeWidth={1.4} />
-          <Text x={PAD} y={64} size={13} fill={SOFT}>{String(data.percent)} out of every 100</Text>
-          <Text x={PAD} y={88} fill={MARK}>that part: {show(data.part as Q)}</Text>
+          <Text x={PAD} y={64} size={13} fill={SOFT}>{data.ask === "percent" && !reveal ? "?" : String(data.percent)} out of every 100</Text>
+          <Text x={PAD} y={88} fill={MARK}>that part: {data.ask === "percent" ? (data.part as Q).display : show(data.part as Q)}</Text>
         </Frame>
       );
     }

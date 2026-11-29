@@ -59,6 +59,14 @@ describe("ucc-math in Pyodide", () => {
     expect(answer("per-one")).toBe("$7.50");
     expect(answer("buffer")).toBe("21 packs");
     expect(answer("floor")).toBe("5 boxes");
+    expect(answer("l-floor")).toBe("10 boxes");
+    expect(answer("budget")).toBe("$1,450");
+    expect(answer("cost-per-use")).toBe("$1.50");
+    expect(answer("bulk")).toBe("$0.05");
+    expect(answer("per-person")).toBe("$200");
+    expect(answer("margin")).toBe("40%");
+    expect(answer("ad-compare")).toBe("$2.50");
+    expect(answer("reading")).toBe("15");
   });
 
   it("rejects what it cannot do, with a reason", () => {

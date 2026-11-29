@@ -271,6 +271,7 @@ function HintQuestion({ step }: { step: StepOut }) {
     scale: "How many times bigger is the new size than the old one?",
     percent_change: "Cut the starting amount into equal pieces. How many pieces is the change?",
     percent_of: "What is 10% of it? Build up from there.",
+    as_percent: "Cut the whole into 100 equal pieces. How many of them does the part fill?",
     add: "Lay the pieces end to end. How long is the whole line?",
     subtract: "Start with the whole. What's left after you take the part away?",
     rectangle_area: "Picture rows of squares. How many in a row, and how many rows?",
