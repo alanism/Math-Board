@@ -818,3 +818,57 @@ body {
   margin: 0;
   white-space: pre-wrap;
 }
+
+/* ---- voice ------------------------------------------------------------ */
+.voice {
+  margin-top: 12px;
+}
+.voice-off {
+  margin: 10px 0 0;
+}
+.call-state {
+  font-size: 0.9rem;
+  color: var(--ll-pencil-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.call-failed {
+  color: var(--ll-red);
+}
+.rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ll-red);
+  animation: rec-pulse calc(1.2s * var(--ll-motion, 1)) ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot {
+    animation: none;
+  }
+}
+.voice-lines {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.voice-line {
+  padding: 6px 10px;
+  background: var(--ll-slip);
+}
+.voice-line.you {
+  background: var(--ll-check);
+}
+.voice-line .keep {
+  margin-left: 8px;
+  font-size: 0.85rem;
+}

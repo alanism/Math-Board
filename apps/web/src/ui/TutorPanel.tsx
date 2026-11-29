@@ -9,6 +9,7 @@ import { applyFrame, runTurn, type TutorTurn } from "../tutor/tutor";
 import type { AiSettings } from "../tutor/keys";
 import { chat, MetaError } from "../tutor/meta";
 import type { Share, TutorMode } from "../tutor/prompt";
+import { VoicePanel } from "./VoicePanel";
 
 const history = new Map<string, TutorTurn[]>(); // this session's conversation, per problem
 
@@ -28,12 +29,17 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
   const [error, setError] = useState<string | null>(null);
   const [turns, setTurns] = useState<TutorTurn[]>(() => history.get(p.id) ?? []);
 
+  const keepVoice = (text: string, model: string) =>
+    onKeep({ notes: [...(p.notes ?? []), { id: newId("n"), text, mode: "voice", model, at: Date.now() }] });
+  const voice = <VoicePanel problem={p} data={data} share={share} settings={settings} onOpenKeys={onOpenKeys} onKeepLine={keepVoice} />;
+
   if (!settings.metaKey) {
     return (
       <div className="tutor tutor-off">
         <p>
           <strong>Tutor:</strong> <button type="button" className="linkish" onClick={onOpenKeys}>add your Meta key</button> to ask for help framing, hints in your own words, or a check with explanations.
         </p>
+        {voice}
       </div>
     );
   }
@@ -92,6 +98,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
         <button type="submit" className="btn" disabled={!!busy || !question.trim()}>{busy === "ask" ? "…" : "Ask"}</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
+      {voice}
 
       <ol className="tutor-turns" aria-live="polite">
         {turns.map((t, i) => (

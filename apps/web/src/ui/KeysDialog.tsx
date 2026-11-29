@@ -38,7 +38,7 @@ export function KeysDialog({ settings, onSave, onClose }: { settings: AiSettings
       </section>
 
       <section className="key-row">
-        <label htmlFor="eleven-key"><strong>ElevenLabs</strong> — voice (coming next)</label>
+        <label htmlFor="eleven-key"><strong>ElevenLabs</strong> — voice tutor</label>
         <div className="key-input">
           <input id="eleven-key" type={show ? "text" : "password"} autoComplete="off" spellCheck={false} value={s.elevenKey} onChange={(e) => { set({ elevenKey: e.target.value }); setEleven(null); }} placeholder="Paste your ElevenLabs API key" />
           <button type="button" className="btn" onClick={() => check("eleven")} disabled={!s.elevenKey.trim()}>Test</button>
@@ -60,7 +60,10 @@ export function KeysDialog({ settings, onSave, onClose }: { settings: AiSettings
             <option value="high">high (slowest)</option>
           </select>
         </label>
-        <label>API address <input value={s.metaBase} onChange={(e) => set({ metaBase: e.target.value.trim().replace(/\/$/, "") })} /></label>
+        <label>Meta API address <input value={s.metaBase} onChange={(e) => set({ metaBase: e.target.value.trim().replace(/\/$/, "") })} /></label>
+        <label>Voice <input value={s.voice} onChange={(e) => set({ voice: e.target.value.trim() })} /></label>
+        <label>Voice model <input value={s.voiceModel} onChange={(e) => set({ voiceModel: e.target.value.trim() })} /></label>
+        <label>ElevenLabs address <input value={s.elevenBase} onChange={(e) => set({ elevenBase: e.target.value.trim().replace(/\/$/, "") })} /></label>
       </details>
 
       <div className="le-actions">

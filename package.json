@@ -15,6 +15,7 @@
     "test:web": "npm run test -w @math-board/web",
     "typecheck": "npm run typecheck -w @math-board/web",
     "test": "npm run test:py && npm run build:py && npm run typecheck && npm run test:web",
-    "mock:meta": "node scripts/mock-meta.mjs"
+    "mock:meta": "node scripts/mock-meta.mjs",
+    "mock:eleven": "node scripts/mock-eleven.mjs"
   }
 }

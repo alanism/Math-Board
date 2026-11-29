@@ -49,10 +49,20 @@ With a Meta key, the Reasoning card adds **Ask the tutor** (`muse-spark-1.3-cont
 
 The tutor must use the `calculate` tool, which runs the local Python engine, for every number. The **number guard** hides (▢) any number in a reply that you didn't give and the engine didn't calculate. In hint mode it also hides the final answer. You choose what to share (issue, knowns and plan, drawing); other problems are never sent. **Keep as note** saves a reply to the board, and Ctrl+Z undoes it.
 
+### Voice
+
+With an ElevenLabs key, **Talk it through** starts a voice call with Eleven Realtime (`eleven_realtime_v1_mini`, voice "brian").
+
+- The browser mints a 10-minute client secret with your key (`POST /v1/convai/realtime/client_secrets`). It then opens `wss://api.elevenlabs.io/v1/convai/realtime`, passing the secret as a WebSocket subprotocol. Your key itself never goes on the socket.
+- Microphone audio is captured by an AudioWorklet at 24 kHz and sent as PCM16. Speaking over the tutor stops its voice at once.
+- When the voice model needs a number it calls `calculate`, which runs in the local engine. Realtime runs its own LLM, not Muse Spark, so the same teaching rules are repeated in its instructions.
+- Every finished tutor line is checked against what you said and what the engine calculated. A spoken number that wasn't calculated is flagged as unchecked on screen.
+- **End call**, or switching to another problem, releases the microphone first. **Mute** stops sending audio.
+
 ### Testing without a real key
 
 ```sh
 npm run mock:meta   # a local stand-in for Meta's Chat Completions API on :8787
 ```
 
-In **Keys → Advanced**, set the API address to `http://localhost:8787/v1`, then use the key `test-key`.
+In **Keys → Advanced**, set the Meta API address to `http://localhost:8787/v1`, then use the key `test-key`. For voice, run `npm run mock:eleven` (port 8788), set the ElevenLabs address to `http://localhost:8788`, and use the key `test-key`.

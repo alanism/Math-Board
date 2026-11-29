@@ -51,3 +51,12 @@ export function contextBlock(p: Problem, share: Share, engine?: EngineOk, includ
   if (p.yourAnswer?.trim()) parts.push(`The user's own answer: ${p.yourAnswer.trim()}`);
   return parts.length ? `Shared from the board:\n${parts.join("\n\n")}` : "The user shared nothing from the board.";
 }
+
+/** Instructions for a voice call: the same teaching, said aloud. */
+export function voiceInstructions(p: Problem, share: Share, engine?: EngineOk): string {
+  return `${TEACHING}
+
+Mode: VOICE CONVERSATION. You are talking, not writing: one or two short sentences per turn, then let them answer. Say units in full ("450 grams"). If they ask for a hint, give one nudge and a question, and don't say the final answer. If they ask for the answer, call calculate first and say its result with the units. If calculate fails, say you couldn't check it.
+
+${contextBlock(p, share, engine, false)}`;
+}

@@ -10,6 +10,9 @@ export interface AiSettings {
   metaModel: string;
   effort: Effort;
   metaBase: string; // change only to test against a local stand-in
+  elevenBase: string; // likewise
+  voice: string;
+  voiceModel: string;
 }
 
 export const DEFAULT_SETTINGS: AiSettings = {
@@ -18,6 +21,9 @@ export const DEFAULT_SETTINGS: AiSettings = {
   metaModel: "muse-spark-1.3-contributor",
   effort: "low",
   metaBase: "https://api.meta.ai/v1",
+  elevenBase: "https://api.elevenlabs.io",
+  voice: "brian",
+  voiceModel: "eleven_realtime_v1_mini",
 };
 
 export const META_KEY_URL = "https://dev.meta.ai/";
@@ -56,11 +62,11 @@ export async function testMetaKey(s: AiSettings, fetchImpl: typeof fetch = fetch
   }
 }
 
-/** GET /v1/user: proves the ElevenLabs key works. Voice comes later; the key is kept ready. */
+/** GET /v1/user: proves the ElevenLabs key works. */
 export async function testElevenKey(s: AiSettings, fetchImpl: typeof fetch = fetch): Promise<KeyCheck> {
   if (!s.elevenKey.trim()) return { ok: false, detail: "Paste an ElevenLabs key first." };
   try {
-    const r = await fetchImpl("https://api.elevenlabs.io/v1/user", { headers: { "xi-api-key": s.elevenKey.trim() } });
+    const r = await fetchImpl(`${s.elevenBase}/v1/user`, { headers: { "xi-api-key": s.elevenKey.trim() } });
     if (r.status === 401) return { ok: false, detail: "ElevenLabs didn't accept this key." };
     if (!r.ok) return { ok: false, detail: `ElevenLabs answered with an error (${r.status}).` };
     return { ok: true, detail: "Works." };
