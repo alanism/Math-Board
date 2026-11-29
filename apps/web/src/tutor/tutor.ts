@@ -8,7 +8,7 @@ import { applyFrame, parseFrame, type FrameProposal } from "./frame";
 import { allowedFrom, guard } from "./guard";
 import type { ChatMessage, ChatReply, ChatRequest } from "./meta";
 import { contextBlock, developerPrompt, type Share, type TutorMode } from "./prompt";
-import { CALCULATE, PROPOSE_FRAME } from "./tools";
+import { CALCULATE, PROPOSE_FRAME, normalizeKnowns, normalizeSteps } from "./tools";
 
 export interface TutorTurn {
   mode: TutorMode;
@@ -100,24 +100,18 @@ function defaultQuestion(mode: TutorMode): string {
   }[mode];
 }
 
-/** The model's calculate arguments → a v1 engine request (ids get their '#'). */
+/** The model's calculate arguments (list or map form) → a v1 engine request. */
 export function toEngineRequest(args: unknown): EngineRequest {
-  const a = (args ?? {}) as { knowns?: Record<string, { value?: unknown; unit?: unknown; label?: unknown }>; steps?: unknown[] };
+  const a = (args ?? {}) as { knowns?: unknown; steps?: unknown };
   const knowns: EngineRequest["knowns"] = {};
-  for (const [id, q] of Object.entries(a.knowns ?? {})) {
-    knowns[id] = { value: String(q?.value ?? ""), unit: String(q?.unit ?? ""), label: typeof q?.label === "string" ? q.label : undefined };
-  }
-  const ref = (v: unknown) => (typeof v === "string" && !v.startsWith("#") ? `#${v}` : v);
-  const steps = (Array.isArray(a.steps) ? a.steps : []).map((s) => {
-    const st = (s ?? {}) as { id?: string; op?: string; label?: string; inputs?: Record<string, unknown>; params?: Record<string, string> };
-    return {
-      id: String(st.id ?? ""),
-      op: st.op as EngineRequest["steps"][number]["op"],
-      label: String(st.label ?? st.id ?? ""),
-      inputs: Object.fromEntries(Object.entries(st.inputs ?? {}).map(([r, v]) => [r, Array.isArray(v) ? v.map(ref) : ref(v)])) as EngineRequest["steps"][number]["inputs"],
-      params: st.params,
-    };
-  });
+  for (const k of normalizeKnowns(a.knowns)) if (k.id) knowns[k.id] = { value: k.value, unit: k.unit, label: k.label };
+  const steps = normalizeSteps(a.steps).map((st) => ({
+    id: st.id,
+    op: st.op,
+    label: st.label,
+    inputs: Object.fromEntries(Object.entries(st.inputs).map(([r, v]) => [r, Array.isArray(v) ? v.map((x) => `#${x}`) : `#${v}`])),
+    params: st.params,
+  }));
   return { v: 1, rev: "tutor", knowns, steps };
 }
 

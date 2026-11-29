@@ -117,6 +117,42 @@ describe("tutor turn", () => {
     expect(t.frameError).toContain("isn't an operation");
   });
 
+  it("accepts the list form the realtime model fills in", async () => {
+    const args = {
+      knowns: [
+        { id: "around", label: "distance around", value: "14", unit: "m" },
+        { id: "h", label: "height", value: "2.5", unit: "m" },
+        { id: "open", label: "door and window", value: "4", unit: "m²" },
+        { id: "coats", label: "coats", value: "2", unit: "coats" },
+        { id: "can", label: "one can covers", value: "10", unit: "m²" },
+      ],
+      steps: [
+        { id: "walls", op: "rectangle_area", label: "walls", inputs: [{ role: "length", ref: "around" }, { role: "width", ref: "h" }] },
+        { id: "paint", op: "subtract", label: "to paint", inputs: [{ role: "whole", ref: "walls" }, { role: "part", ref: "open" }] },
+        { id: "cover", op: "times", label: "all coats", inputs: [{ role: "count", ref: "coats" }, { role: "each", ref: "paint" }] },
+        { id: "cans", op: "round_up_packs", label: "cans", pack: "cans", inputs: [{ role: "need", ref: "cover" }, { role: "per_pack", ref: "can" }] },
+      ],
+    };
+    const out = await evaluate(toEngineRequest(args));
+    expect(out.ok && out.answer.display).toBe("7 cans");
+    const parts = toEngineRequest({ knowns: [{ id: "a", label: "a", value: "1", unit: "kg" }, { id: "b", label: "b", value: "250", unit: "g" }], steps: [{ id: "t", op: "add", label: "t", inputs: [{ role: "parts", ref: "a" }, { role: "parts", ref: "b" }] }] });
+    expect(parts.steps[0].inputs).toEqual({ parts: ["#a", "#b"] });
+  });
+
+  it("explains the real failure from 29 Nov: steps with no inputs", async () => {
+    const out = await evaluate(toEngineRequest({ knowns: {}, steps: [{ id: "walls", op: "rectangle_area", label: "walls", inputs: {}, params: {} }] }));
+    expect(out.ok).toBe(false);
+    expect(!out.ok && out.error).toContain("missing: length, width");
+  });
+
+  it("validates a list-form frame and reports a missing role", async () => {
+    const { parseFrame } = await import("./frame");
+    const ok = parseFrame({ title: "t", want: "w", knowns: [{ id: "a", label: "a", value: "40", unit: "people" }, { id: "b", label: "b", value: "50", unit: "people" }], steps: [{ id: "g", op: "percent_change", label: "g", inputs: [{ role: "original", ref: "a" }, { role: "new", ref: "b" }] }] });
+    expect(ok.ok && ok.frame.steps[0].inputs).toEqual({ original: "a", new: "b" });
+    const bad = parseFrame({ title: "t", want: "w", knowns: [{ id: "a", label: "a", value: "40", unit: "people" }], steps: [{ id: "g", op: "percent_change", label: "g", inputs: [{ role: "original", ref: "a" }] }] });
+    expect(!bad.ok && bad.reason).toContain("missing its new");
+  });
+
   it("maps the model's ids to engine references", () => {
     const r = toEngineRequest(recipeCalc);
     expect(r.steps[0].inputs).toEqual({ amount: "#flour", from_count: "#a", to_count: "#b" });
@@ -130,6 +166,21 @@ describe("number guard", () => {
   });
   it("hides numbers that were never calculated", () => {
     expect(guard("About 37 cans.", allowedFrom("7 cans")).hidden).toEqual(["37"]);
+  });
+});
+
+describe("spoken numbers", () => {
+  it("reads number words as numbers", async () => {
+    const { wordsToDigits } = await import("./guard");
+    expect(wordsToDigits("You will need eight cans")).toBe("You will need 8 cans");
+    expect(wordsToDigits("about four hundred and fifty grams")).toBe("about 450 grams");
+    expect(wordsToDigits("twenty-five percent")).toBe("25 percent");
+    expect(wordsToDigits("one thousand eight hundred")).toBe("1800");
+  });
+  it("flags a spoken number the engine didn't give", async () => {
+    const { wordsToDigits } = await import("./guard");
+    expect(guard(wordsToDigits("You need nine cans."), allowedFrom('{"value":"8"}')).hidden).toEqual(["9"]);
+    expect(guard(wordsToDigits("You need eight cans."), allowedFrom('{"value":"8"}')).hidden).toEqual([]);
   });
 });
 

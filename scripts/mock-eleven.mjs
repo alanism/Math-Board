@@ -9,13 +9,14 @@ import { WebSocketServer } from "ws";
 const KEY = "test-key";
 const SECRET = "ek_mock_secret";
 
+// List form, as the real realtime model fills in the calculate schema.
 const recipe = {
-  knowns: {
-    flour: { label: "flour in the recipe", value: "300", unit: "g" },
-    serves: { label: "recipe serves", value: "4", unit: "servings" },
-    want: { label: "cooking for", value: "6", unit: "servings" },
-  },
-  steps: [{ id: "s1", op: "scale", label: "Flour for 6", inputs: { amount: "flour", from_count: "serves", to_count: "want" } }],
+  knowns: [
+    { id: "flour", label: "flour in the recipe", value: "300", unit: "g" },
+    { id: "serves", label: "recipe serves", value: "4", unit: "servings" },
+    { id: "want", label: "cooking for", value: "6", unit: "servings" },
+  ],
+  steps: [{ id: "s1", op: "scale", label: "Flour for 6", inputs: [{ role: "amount", ref: "flour" }, { role: "from_count", ref: "serves" }, { role: "to_count", ref: "want" }] }],
 };
 
 function tone(ms) {

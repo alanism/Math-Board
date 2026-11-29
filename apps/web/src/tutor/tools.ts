@@ -1,45 +1,70 @@
 // The two tools the tutor may call. Both use the engine's fixed operations; neither runs code.
+//
+// The schemas use explicit lists with named fields, never open "maps": the realtime voice
+// model fills only fields a schema names, and left map-shaped knowns and inputs empty in a
+// real call (29 Nov 2026). Arguments in the older map form are still accepted.
 import type { OpName } from "../engine/protocol";
+import type { Known, PlanStep } from "../model/types";
 import type { ToolDef } from "./meta";
 
 export const OPS: Record<OpName, string> = {
   scale: "scale(amount, from_count, to_count): same ratio, different size",
   percent_change: "percent_change(original, new): change measured against the original",
   percent_of: "percent_of(whole, percent): that percent of the whole",
-  add: "add(parts: [ids]): total",
+  add: "add(parts, parts, …): total; give one 'parts' input per piece",
   subtract: "subtract(whole, part): what is left",
   rectangle_area: "rectangle_area(length, width)",
   times: "times(count, each): equal groups",
   share: "share(total, by): per one, or how many times one fits in the other",
-  round_up_packs: "round_up_packs(need, per_pack; params.pack = noun like 'cans'): whole packs to buy",
-  convert: "convert(quantity; params.to = unit)",
+  round_up_packs: "round_up_packs(need, per_pack; pack = noun like 'cans'): whole packs to buy",
+  convert: "convert(quantity; to = unit)",
+};
+
+export const ROLES: Record<OpName, string[]> = {
+  scale: ["amount", "from_count", "to_count"],
+  percent_change: ["original", "new"],
+  percent_of: ["whole", "percent"],
+  add: ["parts"],
+  subtract: ["whole", "part"],
+  rectangle_area: ["length", "width"],
+  times: ["count", "each"],
+  share: ["total", "by"],
+  round_up_packs: ["need", "per_pack"],
+  convert: ["quantity"],
 };
 
 const OP_NAMES = Object.keys(OPS);
+const ALL_ROLES = [...new Set(Object.values(ROLES).flat())];
 const OP_LIST = Object.values(OPS).join("; ");
 
-const quantity = {
+const known = {
   type: "object",
   properties: {
+    id: { type: "string", description: "short name, letters/digits/_ only, e.g. 'flour'" },
     label: { type: "string", description: "plain name, e.g. 'flour in the recipe'" },
     value: { type: "string", description: "exact number as text: '300', '2.5', '3/4'" },
     unit: { type: "string", description: "unit or noun: g, kg, m, m², L, $, %, servings, people…" },
   },
-  required: ["label", "value", "unit"],
+  required: ["id", "label", "value", "unit"],
 };
 
 const step = {
   type: "object",
   properties: {
-    id: { type: "string", description: "short id, letters/digits/_ only" },
+    id: { type: "string", description: "short name for this step's result, e.g. 'walls'" },
     op: { type: "string", enum: OP_NAMES },
     label: { type: "string", description: "what this step finds, in plain words" },
     inputs: {
-      type: "object",
-      description: "role → id of a known or an earlier step (for add.parts: a list of ids)",
-      additionalProperties: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] },
+      type: "array",
+      description: "one entry per role the operation needs; ref is the id of a known or of an earlier step",
+      items: {
+        type: "object",
+        properties: { role: { type: "string", enum: ALL_ROLES }, ref: { type: "string" } },
+        required: ["role", "ref"],
+      },
     },
-    params: { type: "object", additionalProperties: { type: "string" } },
+    pack: { type: "string", description: "round_up_packs only: what a pack is called, e.g. 'cans'" },
+    to: { type: "string", description: "convert only: the unit to convert to" },
   },
   required: ["id", "op", "label", "inputs"],
 };
@@ -50,11 +75,14 @@ export const CALCULATE: ToolDef = {
     name: "calculate",
     description:
       `Exact calculator. You must use it for every number you state that isn't given. ` +
-      `Operations and their roles: ${OP_LIST}. Returns each step's result, plain-language reasoning and working.`,
+      `List every number you use in 'knowns', then the 'steps'. Operations and their roles: ${OP_LIST}. ` +
+      `Example: knowns [{id:"flour",label:"flour",value:"300",unit:"g"},{id:"serves",label:"serves",value:"4",unit:"servings"},{id:"want",label:"cooking for",value:"6",unit:"servings"}], ` +
+      `steps [{id:"s1",op:"scale",label:"flour for 6",inputs:[{role:"amount",ref:"flour"},{role:"from_count",ref:"serves"},{role:"to_count",ref:"want"}]}]. ` +
+      `Returns each step's result, plain-language reasoning and working.`,
     parameters: {
       type: "object",
       properties: {
-        knowns: { type: "object", description: "id → quantity", additionalProperties: quantity },
+        knowns: { type: "array", items: known, minItems: 1, maxItems: 32 },
         steps: { type: "array", items: step, minItems: 1, maxItems: 12 },
       },
       required: ["knowns", "steps"],
@@ -74,7 +102,7 @@ export const PROPOSE_FRAME: ToolDef = {
       properties: {
         title: { type: "string" },
         want: { type: "string", description: "the unknown, in plain words" },
-        knowns: { type: "array", items: { ...quantity, properties: { id: { type: "string" }, ...quantity.properties, hint: { type: "string" } }, required: ["id", ...quantity.required] } },
+        knowns: { type: "array", items: { ...known, properties: { ...known.properties, hint: { type: "string" } } } },
         steps: { type: "array", items: step, minItems: 1, maxItems: 12 },
         missing: { type: "array", items: { type: "string" }, description: "information the issue doesn't give" },
       },
@@ -82,3 +110,51 @@ export const PROPOSE_FRAME: ToolDef = {
     },
   },
 };
+
+// ---- accept both the list form (current) and the map form (older) -----------------
+
+const s = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : typeof v === "number" ? String(v) : "");
+const bare = (ref: string) => ref.replace(/^#/, "");
+
+export function normalizeKnowns(raw: unknown): Known[] {
+  if (Array.isArray(raw)) {
+    return raw.map((k) => {
+      const o = (k ?? {}) as Record<string, unknown>;
+      return { id: s(o.id, 40), label: s(o.label, 80) || s(o.id, 40), value: s(o.value, 40), unit: s(o.unit, 24), hint: s(o.hint, 80) || undefined };
+    });
+  }
+  if (raw && typeof raw === "object") {
+    return Object.entries(raw as Record<string, Record<string, unknown>>).map(([id, o]) => ({
+      id: s(id, 40), label: s(o?.label, 80) || s(id, 40), value: s(o?.value, 40), unit: s(o?.unit, 24), hint: s(o?.hint, 80) || undefined,
+    }));
+  }
+  return [];
+}
+
+export function normalizeSteps(raw: unknown): PlanStep[] {
+  return (Array.isArray(raw) ? raw : []).map((x) => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    const op = s(o.op, 40) as OpName;
+    const inputs: Record<string, string | string[]> = {};
+    if (Array.isArray(o.inputs)) {
+      for (const entry of o.inputs as Record<string, unknown>[]) {
+        const role = s(entry?.role, 40);
+        const ref = bare(s(entry?.ref, 40));
+        if (!role || !ref) continue;
+        if (role === "parts") inputs.parts = [...((inputs.parts as string[] | undefined) ?? []), ref];
+        else inputs[role] = ref;
+      }
+    } else if (o.inputs && typeof o.inputs === "object") {
+      for (const [role, v] of Object.entries(o.inputs as Record<string, unknown>)) {
+        inputs[role] = Array.isArray(v) ? v.map((r) => bare(s(r, 40))) : bare(s(v, 40));
+      }
+    }
+    const paramsRaw = (o.params && typeof o.params === "object" ? o.params : {}) as Record<string, unknown>;
+    const params: Record<string, string> = {};
+    const pack = s(o.pack, 24) || s(paramsRaw.pack, 24);
+    const to = s(o.to, 24) || s(paramsRaw.to, 24);
+    if (op === "round_up_packs" && pack) params.pack = pack;
+    if (op === "convert" && to) params.to = to;
+    return { id: s(o.id, 40), op, label: s(o.label, 80) || s(o.id, 40), inputs, params: Object.keys(params).length ? params : undefined };
+  });
+}

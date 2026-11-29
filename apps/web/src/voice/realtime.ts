@@ -5,7 +5,7 @@
 // 3. Stream microphone audio; play the voice; run `calculate` locally when the model asks;
 //    guard every spoken number against what the user said or the engine calculated.
 import type { EngineRequest, EngineResponse } from "../engine/protocol";
-import { allowedFrom, guard } from "../tutor/guard";
+import { allowedFrom, guard, wordsToDigits } from "../tutor/guard";
 import { CALCULATE } from "../tutor/tools";
 import { toEngineRequest } from "../tutor/tutor";
 import type { AudioIO } from "./audio";
@@ -143,7 +143,8 @@ export class VoiceCall {
 
   private line(id: string, who: Line["who"], text: string, final: boolean) {
     const i = this.lines.findIndex((l) => l.id === id);
-    const unchecked = who === "tutor" && final ? guard(text, allowedFrom(...this.trusted)).hidden : undefined;
+    // Spoken numbers arrive as words ("eight cans"); check them as numbers.
+    const unchecked = who === "tutor" && final ? guard(wordsToDigits(text), allowedFrom(...this.trusted.map(wordsToDigits))).hidden : undefined;
     const next: Line = { id, who, text, final, unchecked: unchecked?.length ? unchecked : undefined };
     this.lines = i < 0 ? [...this.lines, next] : this.lines.map((l, j) => (j === i ? next : l));
     this.ev.onLines(this.lines);
