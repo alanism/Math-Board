@@ -1,6 +1,7 @@
 // The tutor's instructions and the context the user chooses to share.
 import type { EngineOk } from "../engine/protocol";
 import type { Problem } from "../model/types";
+import type { Mascot } from "../assistant/mascots";
 
 export type TutorMode = "ask" | "hint" | "check" | "frame";
 
@@ -24,12 +25,16 @@ Rules you never break:
 const MODE: Record<TutorMode, string> = {
   hint: "Mode: HINT. Give one nudge: a picture to draw or a smaller case to try, then ask one question. Do not state the final answer or any number that is the final answer. You may use calculate privately to check your hint is sound.",
   check: "Mode: CHECK. Give the answer with its working, step by step in plain sentences, every number from calculate. If the user gave their own answer, say whether it matches and where it went wrong.",
-  frame: "Mode: FRAME. Call propose_frame once with the knowns, the unknown and the steps that solve the issue. Then say in one or two sentences why the steps are in that order and whether it's one step or several. Don't state the answer.",
+  frame: "Mode: FRAME. Call propose_frame once with the knowns, the unknown and the steps that solve the issue. The proposal appears for the user to accept or not; it is not on their board until they choose 'Use this frame', so never say you've added it. Then say in one or two sentences why the steps are in that order and whether it's one step or several. Don't state the answer.",
   ask: "Mode: QUESTION. Answer what they asked about this problem. If they ask for the answer, give it with working from calculate.",
 };
 
-export function developerPrompt(mode: TutorMode): string {
-  return `${TEACHING}\n\n${MODE[mode]}`;
+export function persona(m?: Mascot): string {
+  return m ? `You are ${m.name}, a ${m.animal}, the user's math companion on Math Board. Your manner: ${m.manner} Stay in character lightly; the math comes first.` : "";
+}
+
+export function developerPrompt(mode: TutorMode, m?: Mascot): string {
+  return [persona(m), TEACHING, MODE[mode]].filter(Boolean).join("\n\n");
 }
 
 /** Only what the user chose to share from this one problem; never the rest of the board. */
@@ -53,8 +58,10 @@ export function contextBlock(p: Problem, share: Share, engine?: EngineOk, includ
 }
 
 /** Instructions for a voice call: the same teaching, said aloud. */
-export function voiceInstructions(p: Problem, share: Share, engine?: EngineOk): string {
-  return `${TEACHING}
+export function voiceInstructions(p: Problem, share: Share, engine?: EngineOk, m?: Mascot): string {
+  return `${persona(m)}
+
+${TEACHING}
 
 Mode: VOICE CONVERSATION. You are talking, not writing: one or two short sentences per turn, then let them answer. Say units in full ("450 grams"). If they ask for a hint, give one nudge and a question, and don't say the final answer. If they ask for the answer, call calculate first and say its result with the units. If calculate fails, say you couldn't check it.
 

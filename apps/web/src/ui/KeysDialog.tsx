@@ -50,7 +50,7 @@ export function KeysDialog({ settings, onSave, onClose }: { settings: AiSettings
 
       <details className="advanced">
         <summary>Advanced</summary>
-        <label>Model <input value={s.metaModel} onChange={(e) => set({ metaModel: e.target.value.trim() })} /></label>
+        <label>Casual model <input value={s.metaModel} onChange={(e) => set({ metaModel: e.target.value.trim() })} /></label>
         <label>
           Thinking
           <select value={s.effort} onChange={(e) => set({ effort: e.target.value as Effort })}>
@@ -61,8 +61,9 @@ export function KeysDialog({ settings, onSave, onClose }: { settings: AiSettings
           </select>
         </label>
         <label>Meta API address <input value={s.metaBase} onChange={(e) => set({ metaBase: e.target.value.trim().replace(/\/$/, "") })} /></label>
-        <label>Voice <input value={s.voice} onChange={(e) => set({ voice: e.target.value.trim() })} /></label>
+        <label>Thinking model <input value={s.thinkingModel} onChange={(e) => set({ thinkingModel: e.target.value.trim() })} /></label>
         <label>Voice model <input value={s.voiceModel} onChange={(e) => set({ voiceModel: e.target.value.trim() })} /></label>
+        <label>Thinking voice model <input value={s.thinkingVoiceModel} onChange={(e) => set({ thinkingVoiceModel: e.target.value.trim() })} /></label>
         <label>ElevenLabs address <input value={s.elevenBase} onChange={(e) => set({ elevenBase: e.target.value.trim().replace(/\/$/, "") })} /></label>
       </details>
 

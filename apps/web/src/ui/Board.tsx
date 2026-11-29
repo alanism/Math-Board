@@ -10,6 +10,7 @@ import { Picture } from "./Picture";
 import { SketchPad } from "./SketchPad";
 import { TutorPanel } from "./TutorPanel";
 import type { AiSettings } from "../tutor/keys";
+import { cheerUrl, hopUrl, mascot } from "../assistant/mascots";
 
 type Lane = "domain" | "concept" | "representation" | "reasoning";
 
@@ -241,8 +242,15 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             Your answer{" "}
             <input value={p.yourAnswer ?? ""} onChange={(e) => onView({ yourAnswer: e.target.value })} placeholder={data ? `in ${data.answer.unit || "plain numbers"}` : ""} />
           </label>
-          {verdict === true && reveal && <span className="ok">✓ matches</span>}
-          {verdict === true && !reveal && <span className="ok">✓ that's right</span>}
+          {verdict === true && (
+            <span className="ok cheer">
+              <picture>
+                <source media="(prefers-reduced-motion: no-preference)" srcSet={hopUrl(mascot(settings.mascot).id)} type="image/webp" />
+                <img src={cheerUrl(mascot(settings.mascot).id)} width={48} height={48} alt="" />
+              </picture>
+              {reveal ? "✓ matches" : "✓ that's right"}
+            </span>
+          )}
           {verdict === false && <span className="no">not quite{reveal && data ? ` — the engine gets ${data.answer.display}` : ""}</span>}
         </div>
         <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : ""}</p>

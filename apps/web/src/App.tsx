@@ -6,6 +6,7 @@ import { FRAMES, STARTERS, fromFrame, type Frame } from "./model/templates";
 import type { Problem } from "./model/types";
 import { Board } from "./ui/Board";
 import { KeysDialog } from "./ui/KeysDialog";
+import { MascotAvatar, MascotPicker, ModeSwitch } from "./ui/MascotBar";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type AiSettings } from "./tutor/keys";
 
 const WARMUP = fromFrame(FRAMES[0]); // recipe: 300 g for 4 → 450 g for 6
@@ -20,6 +21,13 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [settings, setSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [pickingMascot, setPickingMascot] = useState(false);
+  const changeSettings = (change: Partial<AiSettings>) =>
+    setSettings((s) => {
+      const next = { ...s, ...change };
+      void saveSettings(next);
+      return next;
+    });
   const undoStack = useRef<Problem[]>([]);
   const redoStack = useRef<Problem[]>([]);
   const inFlight = useRef(new Set<string>());
@@ -207,10 +215,12 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
+        <MascotAvatar settings={settings} onPick={() => setPickingMascot(true)} />
         <h1 className="brand">Math Board</h1>
         <span className={`status status-${status.state}`} role="status" title={status.state === "ready" ? `started in ${status.coldMs} ms` : status.state === "error" ? status.error : undefined}>
           {engineLabel}
         </span>
+        <ModeSwitch mode={settings.mode} onChange={(mode) => changeSettings({ mode })} />
         <div className="topbar-actions">
           <button type="button" className="btn btn-primary" onClick={() => setPicking(true)}>New problem</button>
           <button type="button" className="btn" onClick={() => setKeysOpen(true)} title="Your Meta and ElevenLabs keys">
@@ -265,6 +275,7 @@ export function App() {
       </div>
 
       {picking && <FramePicker onPick={addProblem} onClose={() => setPicking(false)} />}
+      {pickingMascot && <MascotPicker current={settings.mascot} onPick={(mascot) => changeSettings({ mascot })} onClose={() => setPickingMascot(false)} />}
       {keysOpen && (
         <KeysDialog
           settings={settings}

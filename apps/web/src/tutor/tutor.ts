@@ -23,6 +23,7 @@ export interface TutorTurn {
 }
 
 export interface TutorDeps {
+  mascot?: import("../assistant/mascots").Mascot;
   chat: (req: ChatRequest) => Promise<ChatReply>;
   evaluate: (req: EngineRequest) => Promise<EngineResponse>;
   model: string;
@@ -34,7 +35,7 @@ const MAX_ROUNDS = 6;
 export async function runTurn(p: Problem, mode: TutorMode, question: string, share: Share, engine: EngineOk | undefined, deps: TutorDeps): Promise<TutorTurn> {
   const ask = question.trim() || defaultQuestion(mode);
   const messages: ChatMessage[] = [
-    { role: "developer", content: developerPrompt(mode) },
+    { role: "developer", content: developerPrompt(mode, deps.mascot) },
     { role: "user", content: `${contextBlock(p, share, engine, mode === "check")}\n\n${ask}` },
   ];
   const tools = mode === "frame" ? [PROPOSE_FRAME, CALCULATE] : [CALCULATE];

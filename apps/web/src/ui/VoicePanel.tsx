@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import type { EngineOk } from "../engine/protocol";
 import type { Problem } from "../model/types";
-import type { AiSettings } from "../tutor/keys";
+import { voiceModel, type AiSettings } from "../tutor/keys";
+import { mascot as mascotOf, setActivity } from "../assistant/mascots";
 import { voiceInstructions, type Share } from "../tutor/prompt";
 import { BrowserAudio } from "../voice/audio";
 import { VoiceCall, type CallState, type Line } from "../voice/realtime";
@@ -26,6 +27,11 @@ export function VoicePanel({ problem: p, data, share, settings, onOpenKeys, onKe
   const call = useRef<VoiceCall | null>(null);
 
   useEffect(() => () => void call.current?.end(), []); // leaving the problem ends the call
+  useEffect(() => {
+    setActivity("voice", state === "live" ? "listening" : state === "connecting" ? "working" : null);
+    return () => setActivity("voice", null);
+  }, [state]);
+  const m = mascotOf(settings.mascot);
   useEffect(() => {
     if (state !== "live") return;
     const t0 = Date.now();
@@ -49,7 +55,7 @@ export function VoicePanel({ problem: p, data, share, settings, onOpenKeys, onKe
     setDetail(undefined);
     const trusted = [p.issue, ...p.knowns.map((k) => k.value)];
     const c = new VoiceCall(
-      { key: settings.elevenKey, base: settings.elevenBase, model: settings.voiceModel, voice: settings.voice, instructions: voiceInstructions(p, share, data), trusted },
+      { key: settings.elevenKey, base: settings.elevenBase, model: voiceModel(settings), voice: m.voiceId, instructions: voiceInstructions(p, share, data, m), trusted },
       { audio: new BrowserAudio(), evaluate: (req) => engine().evaluate(req) },
       { onState: (s, d) => { setState(s); setDetail(d); }, onLines: setLines, onCalculation: setCalcs },
     );
@@ -64,7 +70,7 @@ export function VoicePanel({ problem: p, data, share, settings, onOpenKeys, onKe
     <div className="voice">
       <div className="actions">
         {!live ? (
-          <button type="button" className="btn btn-primary" onClick={() => void start()}>🎙 Talk it through</button>
+          <button type="button" className="btn btn-primary" onClick={() => void start()}>🎙 Talk it through with {m.name}</button>
         ) : (
           <>
             <button type="button" className="btn btn-primary" onClick={() => void call.current?.end()}>End call</button>
@@ -84,12 +90,12 @@ export function VoicePanel({ problem: p, data, share, settings, onOpenKeys, onKe
         <ol className="voice-lines" aria-live="polite">
           {lines.map((l) => (
             <li key={l.id} className={`voice-line ${l.who}`}>
-              <strong>{l.who === "you" ? "You" : "Tutor"}:</strong> {l.text}
+              <strong>{l.who === "you" ? "You" : m.name}:</strong> {l.text}
               {l.unchecked && (
                 <span className="guard-note"> The tutor said {l.unchecked.join(", ")}, which the engine didn't calculate. Treat it as unchecked.</span>
               )}
               {l.who === "tutor" && l.final && !l.unchecked && (
-                <button type="button" className="linkish keep" onClick={() => onKeepLine(l.text, settings.voiceModel)}>Keep</button>
+                <button type="button" className="linkish keep" onClick={() => onKeepLine(l.text, voiceModel(settings))}>Keep</button>
               )}
             </li>
           ))}

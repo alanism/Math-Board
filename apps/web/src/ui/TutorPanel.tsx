@@ -6,7 +6,8 @@ import type { EngineOk } from "../engine/protocol";
 import { newId } from "../model/templates";
 import type { Problem } from "../model/types";
 import { applyFrame, runTurn, type TutorTurn } from "../tutor/tutor";
-import type { AiSettings } from "../tutor/keys";
+import { textModel, type AiSettings } from "../tutor/keys";
+import { mascot as mascotOf, setActivity } from "../assistant/mascots";
 import { chat, MetaError } from "../tutor/meta";
 import type { Share, TutorMode } from "../tutor/prompt";
 import { VoicePanel } from "./VoicePanel";
@@ -37,22 +38,25 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
     return (
       <div className="tutor tutor-off">
         <p>
-          <strong>Tutor:</strong> <button type="button" className="linkish" onClick={onOpenKeys}>add your Meta key</button> to ask for help framing, hints in your own words, or a check with explanations.
+          <strong>{mascotOf(settings.mascot).name}:</strong> <button type="button" className="linkish" onClick={onOpenKeys}>add your Meta key</button> to ask for help framing, hints in your own words, or a check with explanations.
         </p>
         {voice}
       </div>
     );
   }
 
+  const m = mascotOf(settings.mascot);
   const ask = async (mode: TutorMode) => {
     setBusy(mode);
     setError(null);
+    setActivity("tutor", "working");
     try {
       const turn = await runTurn(p, mode, mode === "ask" ? question : "", share, data, {
         chat: (req) => chat(req, { base: settings.metaBase, key: settings.metaKey }),
         evaluate: (req) => engine().evaluate(req),
-        model: settings.metaModel,
+        model: textModel(settings),
         effort: settings.effort,
+        mascot: m,
       });
       const next = [...turns, turn].slice(-20);
       history.set(p.id, next);
@@ -62,6 +66,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
       setError(err instanceof MetaError ? err.message : "Something went wrong asking the tutor.");
     } finally {
       setBusy(null);
+      setActivity("tutor", null);
     }
   };
 
@@ -71,7 +76,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
   return (
     <div className="tutor">
       <div className="tutor-head">
-        <strong>Ask the tutor</strong>
+        <strong>Ask {m.name}</strong>
         <span className="tutor-share" role="group" aria-label="What to share with the tutor">
           share:
           {(["issue", "knowns", "drawing"] as const).map((k) => (
@@ -141,7 +146,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
               </p>
             )}
             <p className="tutor-meta">
-              {t.model} · {t.calculations ? `${t.calculations} engine calculation${t.calculations === 1 ? "" : "s"}` : "no calculations"}
+              {m.name} · {t.model} · {t.calculations ? `${t.calculations} engine calculation${t.calculations === 1 ? "" : "s"}` : "no calculations"}
               {" · "}
               <button type="button" className="linkish" onClick={() => keep(t)}>Keep as note</button>
             </p>

@@ -872,3 +872,94 @@ body {
   margin-left: 8px;
   font-size: 0.85rem;
 }
+
+/* ---- mascot and mode ----------------------------------------------------- */
+.mascot-avatar {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--ll-ink);
+  border-radius: 50%;
+  background: var(--ll-paper);
+  cursor: pointer;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 0 var(--ll-ink);
+}
+.mascot-avatar img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.mascot-avatar.is-listening {
+  outline: 3px solid var(--ll-red);
+  outline-offset: 2px;
+}
+.mascot-avatar.is-working {
+  outline: 3px dashed var(--ll-marker);
+  outline-offset: 2px;
+}
+.mode-switch {
+  display: inline-flex;
+  border: 1.6px solid var(--ll-ink);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--ll-paper);
+}
+.mode-switch button {
+  font: inherit;
+  border: 0;
+  background: transparent;
+  padding: 4px 14px;
+  min-height: 36px;
+  cursor: pointer;
+  color: var(--ll-ink);
+}
+.mode-switch button.is-on {
+  background: var(--ll-ink);
+  color: var(--ll-paper);
+}
+.mascot-picker {
+  max-width: 820px;
+}
+.mascot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.mascot-card {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 12px;
+  background: var(--ll-card);
+  border: 1.6px solid var(--ll-pencil-mark);
+  cursor: pointer;
+  color: var(--ll-ink);
+}
+.mascot-card:hover {
+  border-color: var(--ll-ink);
+  transform: rotate(-0.6deg);
+}
+.mascot-card.is-current {
+  border: 2.5px solid var(--ll-marker);
+  background: var(--ll-pad);
+}
+.mascot-card img {
+  border-radius: 50%;
+}
+.mascot-animal {
+  font-size: 0.8rem;
+  color: var(--ll-pencil-text);
+}
+.cheer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

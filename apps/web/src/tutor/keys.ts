@@ -3,6 +3,7 @@
 import { getSetting, putSetting } from "../model/store";
 
 export type Effort = "minimal" | "low" | "medium" | "high";
+export type Mode = "casual" | "thinking";
 
 export interface AiSettings {
   metaKey: string;
@@ -11,8 +12,11 @@ export interface AiSettings {
   effort: Effort;
   metaBase: string; // change only to test against a local stand-in
   elevenBase: string; // likewise
-  voice: string;
-  voiceModel: string;
+  voiceModel: string; // casual voice
+  thinkingModel: string; // typed, Thinking mode
+  thinkingVoiceModel: string; // voice, Thinking mode
+  mode: Mode;
+  mascot: string;
 }
 
 export const DEFAULT_SETTINGS: AiSettings = {
@@ -22,9 +26,16 @@ export const DEFAULT_SETTINGS: AiSettings = {
   effort: "low",
   metaBase: "https://api.meta.ai/v1",
   elevenBase: "https://api.elevenlabs.io",
-  voice: "brian",
   voiceModel: "eleven_realtime_v1_mini",
+  thinkingModel: "muse-wonder-1.0",
+  thinkingVoiceModel: "eleven_realtime_v1_max",
+  mode: "casual",
+  mascot: "phaedra",
 };
+
+/** Casual: Muse Spark Contributor and Realtime Mini. Thinking: Muse Wonder and Realtime Max. */
+export const textModel = (s: AiSettings) => (s.mode === "thinking" ? s.thinkingModel : s.metaModel);
+export const voiceModel = (s: AiSettings) => (s.mode === "thinking" ? s.thinkingVoiceModel : s.voiceModel);
 
 export const META_KEY_URL = "https://dev.meta.ai/";
 export const ELEVEN_KEY_URL = "https://elevenlabs.io/app/settings/api-keys";
@@ -33,8 +44,9 @@ const KEY = "ai";
 
 export async function loadSettings(): Promise<AiSettings> {
   try {
-    const saved = await getSetting<Partial<AiSettings>>(KEY);
-    return { ...DEFAULT_SETTINGS, ...(saved ?? {}) };
+    const saved = (await getSetting<Partial<AiSettings> & { voice?: string }>(KEY)) ?? {};
+    delete saved.voice; // older builds stored a voice name; voices now come from the mascot
+    return { ...DEFAULT_SETTINGS, ...saved };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
