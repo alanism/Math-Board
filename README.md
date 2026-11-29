@@ -1,0 +1,42 @@
+# Math Board
+
+Put a real problem into math you can see and check.
+
+Math Board is for any adult with a problem from home, family or work: scaling a recipe, painting a room, checking a percentage in a draft, pricing an order. It replaces the calculator and the spreadsheet with four paper cards:
+
+1. **The issue (Domain):** the problem in your own words.
+2. **What we know, what we want (Concept):** knowns with units, the unknown, and whether the problem takes one step or several.
+3. **The picture (Representation):** a drawing made from the engine's numbers. Lengths are line segments, areas are rectangles, a ratio is two bars that grow by the same factor.
+4. **Working it out (Reasoning):** the worked solution in plain sentences, with the symbols available on request. **Get a hint** gives one step and one question at a time; **Check my numbers** shows everything.
+
+The teaching lineage is Paul Lockhart and the Greeks (Euclid, Pythagoras, Plato): practical, picture-first reasoning, with symbols last.
+
+Every number comes from `ucc-math`, an exact Python engine (`fractions.Fraction`, no floats) that runs in the browser through Pyodide. It works offline after the first visit, and nothing leaves the device.
+
+## Run it
+
+```sh
+npm install
+npm run dev        # builds the Python wheel, stages Pyodide, starts Vite
+npm test           # pytest + Pyodide parity + typecheck + vitest
+npm run build      # static files in apps/web/dist, no server needed
+```
+
+You also need [uv](https://docs.astral.sh/uv/) for the Python package.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `packages/ucc-math` | The exact math engine: units, a fixed set of operations, and the JSON contract (`engine.py`). |
+| `packages/ucc-math/tests/fixtures/golden.json` | Golden problems, checked under both CPython and Pyodide. |
+| `apps/web` | Vite + React 19 + Tailwind v4 app, installable as a PWA. |
+| `apps/web/src/engine` | The Pyodide worker and its client (4 KB request cap, 10 s timeout, restart on failure). |
+| `apps/web/src/model` | The problem model, revisions (stale results are never shown as verified), and IndexedDB storage. |
+| `apps/web/src/ui` | The four cards and the pictures. |
+| `apps/web/src/styles/looseleaf` | Vendored [looseleaf](https://github.com/kevintngo/looseleaf) tokens and Kevin Sans (MIT, see its LICENSE). |
+| `scripts/build-py.mjs` | Builds the wheel and copies it, with a pinned self-hosted Pyodide, into `apps/web/public`. |
+
+## Keys
+
+Bring your own keys (Meta Muse Spark for typed tutoring, ElevenLabs Eleven Realtime for voice). These are planned and not built yet. The board, the pictures and the math all work without keys.

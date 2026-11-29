@@ -1,0 +1,280 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { engine, type EngineStatus } from "./engine/client";
+import { applyResponse, edit, revKey, stateOf, toRequest } from "./model/plan";
+import { exportBoard, loadAll, parseImport, remove, save } from "./model/store";
+import { FRAMES, STARTERS, fromFrame, type Frame } from "./model/templates";
+import type { Problem } from "./model/types";
+import { Board } from "./ui/Board";
+
+const WARMUP = fromFrame(FRAMES[0]); // recipe: 300 g for 4 → 450 g for 6
+
+export function App() {
+  const [problems, setProblems] = useState<Problem[] | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [status, setStatus] = useState<EngineStatus>({ state: "loading" });
+  const [engineChecked, setEngineChecked] = useState(false);
+  const [swReady, setSwReady] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const undoStack = useRef<Problem[]>([]);
+  const redoStack = useRef<Problem[]>([]);
+  const inFlight = useRef(new Set<string>());
+
+  // Load the board from this device; first visit gets the starter problems.
+  useEffect(() => {
+    loadAll().then(async (stored) => {
+      let list = stored;
+      if (list.length === 0) {
+        list = STARTERS.map((id) => fromFrame(FRAMES.find((f) => f.id === id)!));
+        await Promise.all(list.map(save));
+      }
+      setProblems(list);
+      setSelected(list[0]?.id ?? null);
+    });
+  }, []);
+
+  // Engine status, plus one known calculation before we call it ready.
+  useEffect(
+    () =>
+      engine().subscribe((s) => {
+        setStatus(s);
+        if (s.state === "ready") {
+          engine()
+            .evaluate(toRequest(WARMUP))
+            .then((r) => setEngineChecked(r.ok && r.answer.value === "450"));
+        }
+      }),
+    [],
+  );
+
+  // "Ready offline" only when the service worker controls the page AND the engine has calculated.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const check = () => setSwReady(!!navigator.serviceWorker.controller);
+    check();
+    navigator.serviceWorker.addEventListener("controllerchange", check);
+    return () => navigator.serviceWorker.removeEventListener("controllerchange", check);
+  }, []);
+
+  // Recalculate every problem whose inputs changed. Stale answers are discarded by revision.
+  useEffect(() => {
+    if (!problems || status.state !== "ready") return;
+    const timers: { t: ReturnType<typeof setTimeout>; key: string; sent: { v: boolean } }[] = [];
+    for (const p of problems) {
+      if (stateOf(p).state !== "pending") continue;
+      const key = revKey(p);
+      if (inFlight.current.has(key)) continue;
+      inFlight.current.add(key);
+      const sent = { v: false };
+      const t = setTimeout(() => {
+        sent.v = true;
+        engine()
+          .evaluate(toRequest(p))
+          .then((resp) => {
+            inFlight.current.delete(key);
+            setProblems((list) => {
+              if (!list) return list;
+              return list.map((q) => {
+                if (q.id !== p.id) return q;
+                const next = applyResponse(q, resp);
+                if (next !== q) void save(next);
+                return next;
+              });
+            });
+          });
+      }, 120);
+      timers.push({ t, key, sent });
+    }
+    return () => {
+      for (const { t, key, sent } of timers) {
+        if (sent.v) continue; // already computing; its answer is filtered by revision
+        clearTimeout(t);
+        inFlight.current.delete(key);
+      }
+    };
+  }, [problems, status.state]);
+
+  const update = useCallback((id: string, fn: (p: Problem) => Problem, undoable: boolean) => {
+    setProblems((list) => {
+      if (!list) return list;
+      return list.map((p) => {
+        if (p.id !== id) return p;
+        const next = fn(p);
+        if (undoable) {
+          undoStack.current.push(p);
+          if (undoStack.current.length > 200) undoStack.current.shift();
+          redoStack.current = [];
+        }
+        void save(next);
+        return next;
+      });
+    });
+  }, []);
+
+  const restore = useCallback((from: React.RefObject<Problem[]>, to: React.RefObject<Problem[]>) => {
+    const snap = from.current.pop();
+    if (!snap) return;
+    setProblems((list) => {
+      if (!list) return list;
+      const current = list.find((p) => p.id === snap.id);
+      if (current) to.current.push(current);
+      // A restored snapshot gets a fresh revision, so it is recalculated rather than trusted.
+      const next = { ...snap, rev: (current?.rev ?? snap.rev) + 1, updatedAt: Date.now() };
+      void save(next);
+      setSelected(snap.id);
+      return list.map((p) => (p.id === snap.id ? next : p));
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.key.toLowerCase() !== "z") return;
+      e.preventDefault();
+      if (e.shiftKey) restore(redoStack, undoStack);
+      else restore(undoStack, redoStack);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [restore]);
+
+  const addProblem = (frame: Frame) => {
+    const p = fromFrame(frame);
+    void save(p);
+    setProblems((list) => [...(list ?? []), p]);
+    setSelected(p.id);
+    setPicking(false);
+  };
+
+  const deleteProblem = (id: string) => {
+    const p = problems?.find((x) => x.id === id);
+    if (!p) return;
+    undoStack.current.push(p);
+    void remove(id);
+    const rest = (problems ?? []).filter((x) => x.id !== id);
+    setProblems(rest);
+    setSelected(rest[0]?.id ?? null);
+    setNotice(`Deleted "${p.title}". Press Ctrl+Z to bring it back.`);
+  };
+
+  const doExport = () => {
+    const blob = new Blob([JSON.stringify(exportBoard(problems ?? []), null, 1)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `math-board-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const doImport = async (file: File) => {
+    try {
+      const incoming = parseImport(await file.text());
+      await Promise.all(incoming.map(save));
+      setProblems((list) => {
+        const ids = new Set(incoming.map((p) => p.id));
+        return [...(list ?? []).filter((p) => !ids.has(p.id)), ...incoming];
+      });
+      setNotice(`Imported ${incoming.length} problem${incoming.length === 1 ? "" : "s"}. Every number is being recalculated.`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const current = problems?.find((p) => p.id === selected) ?? null;
+  const engineLabel =
+    status.state === "loading"
+      ? "Loading the math engine…"
+      : status.state === "error"
+        ? "Math engine problem"
+        : swReady && engineChecked
+          ? "Ready offline"
+          : engineChecked
+            ? "Math engine ready"
+            : "Checking the math engine…";
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1 className="brand">Math Board</h1>
+        <span className={`status status-${status.state}`} role="status" title={status.state === "ready" ? `started in ${status.coldMs} ms` : status.state === "error" ? status.error : undefined}>
+          {engineLabel}
+        </span>
+        <div className="topbar-actions">
+          <button type="button" className="btn btn-primary" onClick={() => setPicking(true)}>New problem</button>
+          <button type="button" className="btn" onClick={doExport} disabled={!problems?.length}>Export</button>
+          <label className="btn">
+            Import
+            <input type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
+          </label>
+        </div>
+      </header>
+
+      {notice && (
+        <p className="notice" role="status">
+          {notice} <button type="button" className="linkish" onClick={() => setNotice(null)}>Dismiss</button>
+        </p>
+      )}
+
+      <div className="layout">
+        <nav className="problem-list" aria-label="Problems">
+          {(problems ?? []).map((p) => {
+            const s = stateOf(p).state;
+            return (
+              <div key={p.id} className={`problem-item${p.id === selected ? " is-selected" : ""}`}>
+                <button type="button" onClick={() => setSelected(p.id)} aria-current={p.id === selected}>
+                  <span className="problem-title">{p.title || "Untitled"}</span>
+                  <span className="problem-meta">{p.steps.length > 1 ? `${p.steps.length} steps` : "one step"} · {s === "verified" ? "checked" : s === "pending" ? "working…" : "needs a fix"}</span>
+                </button>
+                <button type="button" className="delete" aria-label={`Delete ${p.title}`} onClick={() => deleteProblem(p.id)}>×</button>
+              </div>
+            );
+          })}
+        </nav>
+
+        <main className="desk">
+          {current ? (
+            <Board
+              key={current.id}
+              problem={current}
+              onEdit={(change) => update(current.id, (p) => edit(p, change), true)}
+              onView={(change) => update(current.id, (p) => ({ ...p, ...change, updatedAt: Date.now() }), false)}
+            />
+          ) : problems ? (
+            <p className="empty">Start with <button type="button" className="linkish" onClick={() => setPicking(true)}>a new problem</button>.</p>
+          ) : null}
+        </main>
+      </div>
+
+      {picking && <FramePicker onPick={addProblem} onClose={() => setPicking(false)} />}
+    </div>
+  );
+}
+
+function FramePicker({ onPick, onClose }: { onPick: (f: Frame) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const families = [...new Set(FRAMES.map((f) => f.family))];
+  return (
+    <dialog ref={ref} className="picker" onClose={onClose} aria-label="What kind of problem is it?">
+      <h2>What kind of problem is it?</h2>
+      <p className="picker-sub">Pick the closest shape. You can change every number and word after.</p>
+      {families.map((fam) => (
+        <section key={fam}>
+          <h3>{fam}</h3>
+          <div className="frames">
+            {FRAMES.filter((f) => f.family === fam).map((f) => (
+              <button key={f.id} type="button" className="frame-card" onClick={() => onPick(f)}>
+                <strong>{f.name}</strong>
+                <span>{f.question}</span>
+                <small>{f.steps.length > 1 ? `${f.steps.length} steps` : "one step"}</small>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      <button type="button" className="btn" onClick={() => ref.current?.close()}>Cancel</button>
+    </dialog>
+  );
+}

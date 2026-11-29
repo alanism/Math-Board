@@ -1,0 +1,191 @@
+"""Entry point: one JSON request in, one JSON response out.
+
+Request (version 1):
+{
+  "v": 1,
+  "rev": "card-7:12",                      # echoed back; the app applies a result only if it still matches
+  "knowns": {"flour": {"value": "300", "unit": "g", "label": "flour"}, ...},
+  "steps": [
+    {"id": "s1", "op": "scale", "label": "Flour for 6",
+     "inputs": {"amount": "#flour", "from_count": "#serves", "to_count": "#want"},
+     "params": {}}
+  ]
+}
+Inputs are "#name" references to a known or an earlier step, or an inline {"value", "unit"}.
+The last step is the answer. Nothing in a request can run code or add operations.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from . import __version__
+from .numbers import NumberError
+from .operations import OPERATIONS, OperationError, Outcome
+from .quantity import Quantity, QuantityError
+from .units import UnitError
+
+MAX_BYTES = 4096
+MAX_STEPS = 32
+MAX_KNOWNS = 64
+_ID = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,39}$")
+
+
+class RequestError(ValueError):
+    pass
+
+
+def _fail(reason: str, rev: object = None, step: str | None = None) -> dict:
+    out = {"ok": False, "engine": f"ucc-math {__version__}", "error": reason, "rev": rev}
+    if step:
+        out["step"] = step
+    return out
+
+
+def run(request: str) -> str:
+    """JSON text in, JSON text out. Never raises."""
+    return json.dumps(evaluate_text(request), ensure_ascii=False)
+
+
+def evaluate_text(request: str) -> dict:
+    if not isinstance(request, str):
+        return _fail("The request must be JSON text.")
+    if len(request.encode("utf-8")) > MAX_BYTES:
+        return _fail(f"The request is larger than {MAX_BYTES} bytes.")
+    try:
+        data = json.loads(request, parse_float=lambda s: s, parse_constant=_reject_constant)
+    except (ValueError, RequestError) as err:
+        return _fail(f"The request isn't valid JSON: {err}")
+    return evaluate(data)
+
+
+def _reject_constant(name: str) -> None:
+    raise RequestError(f"{name} is not a number")
+
+
+def evaluate(data: object) -> dict:
+    rev = data.get("rev") if isinstance(data, dict) else None
+    try:
+        return _evaluate(data, rev)
+    except (RequestError, NumberError, UnitError, QuantityError) as err:
+        return _fail(str(err), rev)
+
+
+def _evaluate(data: object, rev: object) -> dict:
+    if not isinstance(data, dict) or data.get("v") != 1:
+        raise RequestError("Unsupported request version; expected v: 1.")
+    if rev is not None and not isinstance(rev, (str, int)):
+        raise RequestError("rev must be text or a whole number.")
+    knowns_raw = data.get("knowns") or {}
+    steps_raw = data.get("steps")
+    if not isinstance(knowns_raw, dict) or len(knowns_raw) > MAX_KNOWNS:
+        raise RequestError("knowns must be an object with at most 64 entries.")
+    if not isinstance(steps_raw, list) or not 1 <= len(steps_raw) <= MAX_STEPS:
+        raise RequestError("steps must be a list of 1 to 32 steps.")
+
+    values: dict[str, Quantity] = {}
+    labels: dict[str, str] = {}
+    knowns_out = []
+    for key, raw in knowns_raw.items():
+        if not _ID.match(key):
+            raise RequestError(f"\"{key}\" isn't a valid name for a known.")
+        try:
+            q = Quantity.parse(raw)
+        except (NumberError, UnitError, QuantityError) as err:
+            raise RequestError(f"{_label(raw, key)}: {err}") from None
+        values[key] = q
+        labels[key] = _label(raw, key)
+        knowns_out.append({"id": key, "label": labels[key], **q.as_json()})
+
+    steps_out = []
+    outcome: Outcome | None = None
+    for index, step in enumerate(steps_raw):
+        if not isinstance(step, dict):
+            raise RequestError(f"Step {index + 1} must be an object.")
+        sid = step.get("id") or f"s{index + 1}"
+        if not isinstance(sid, str) or not _ID.match(sid) or sid in values:
+            raise RequestError(f"Step {index + 1} needs a unique id.")
+        op = step.get("op")
+        if op not in OPERATIONS:
+            return _fail(f"\"{op}\" isn't an operation I know.", rev, sid)
+        fn, roles, text_params = OPERATIONS[op]
+        inputs = step.get("inputs") or {}
+        params = step.get("params") or {}
+        if not isinstance(inputs, dict) or not isinstance(params, dict):
+            raise RequestError(f"Step {sid}: inputs and params must be objects.")
+        missing = [r for r in roles if r not in inputs]
+        if missing:
+            return _fail(f"Step {sid} is missing: {', '.join(missing)}.", rev, sid)
+        unknown = [r for r in inputs if r not in roles]
+        if unknown:
+            return _fail(f"Step {sid} has inputs it doesn't use: {', '.join(unknown)}.", rev, sid)
+        kwargs: dict[str, object] = {}
+        used = []
+        try:
+            for role in roles:
+                ref = inputs[role]
+                if role == "parts":
+                    if not isinstance(ref, list) or not 1 <= len(ref) <= 32:
+                        raise RequestError(f"Step {sid}: parts must be a list of 1 to 32 values.")
+                    resolved = [_resolve(r, values, labels) for r in ref]
+                    kwargs[role] = [q for q, _ in resolved]
+                    used += [{"role": "part", "ref": src, "label": lab, **q.as_json()}
+                             for q, (src, lab) in resolved]
+                else:
+                    q, (src, lab) = _resolve(ref, values, labels)
+                    kwargs[role] = q
+                    used.append({"role": role, "ref": src, "label": lab, **q.as_json()})
+            for name in text_params:
+                if name in params:
+                    if not isinstance(params[name], str) or len(params[name]) > 24:
+                        raise RequestError(f"Step {sid}: {name} must be short text.")
+                    kwargs[name] = params[name]
+            outcome = fn(**kwargs)
+        except (OperationError, NumberError, UnitError, QuantityError) as err:
+            return _fail(str(err), rev, sid)
+        label = step.get("label") if isinstance(step.get("label"), str) else sid
+        values[sid] = outcome.result
+        labels[sid] = label[:80]
+        steps_out.append({
+            "id": sid,
+            "op": op,
+            "label": labels[sid],
+            "kind": outcome.kind,
+            "inputs": used,
+            "result": outcome.result.as_json(),
+            "say": outcome.say,
+            "math": outcome.math,
+            "picture": outcome.picture,
+        })
+
+    assert outcome is not None
+    answer = steps_out[-1]
+    return {
+        "ok": True,
+        "engine": f"ucc-math {__version__}",
+        "rev": rev,
+        "shape": "one step" if len(steps_out) == 1 else f"{len(steps_out)} steps",
+        "kind": answer["kind"] if len(steps_out) == 1 else "multi-step: " + ", then ".join(
+            dict.fromkeys(s["kind"] for s in steps_out)),
+        "knowns": knowns_out,
+        "steps": steps_out,
+        "answer": {"step": answer["id"], "label": answer["label"], **answer["result"]},
+    }
+
+
+def _label(raw: object, key: str) -> str:
+    if isinstance(raw, dict) and isinstance(raw.get("label"), str) and raw["label"].strip():
+        return raw["label"].strip()[:80]
+    return key
+
+
+def _resolve(ref: object, values: dict[str, Quantity], labels: dict[str, str]):
+    if isinstance(ref, str) and ref.startswith("#"):
+        key = ref[1:]
+        if key not in values:
+            raise RequestError(f"\"{key}\" hasn't been given or worked out yet.")
+        return values[key], (key, labels[key])
+    if isinstance(ref, dict):
+        return Quantity.parse(ref), (None, _label(ref, "value"))
+    raise RequestError("Each input must be a #reference or a {value, unit}.")

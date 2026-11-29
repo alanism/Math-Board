@@ -1,0 +1,68 @@
+// The exact wheel the app ships, run inside Pyodide (in Node), must give the same answers as CPython.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadPyodide, type PyodideInterface } from "pyodide";
+import { toRequest } from "../model/plan";
+import { FRAMES, fromFrame } from "../model/templates";
+import type { EngineResponse } from "./protocol";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const publicDir = join(here, "../../public");
+const golden = JSON.parse(
+  readFileSync(join(here, "../../../../packages/ucc-math/tests/fixtures/golden.json"), "utf8"),
+) as { name: string; request: unknown; answer: Record<string, string>; shape: string; math?: string[] }[];
+
+let run: (req: string) => EngineResponse;
+
+beforeAll(async () => {
+  const require = createRequire(import.meta.url);
+  const indexURL = dirname(require.resolve("pyodide/package.json")) + "/";
+  const py: PyodideInterface = await loadPyodide({ indexURL });
+  const { wheel } = JSON.parse(readFileSync(join(publicDir, "py/manifest.json"), "utf8"));
+  const bytes = readFileSync(join(publicDir, "py", wheel));
+  py.unpackArchive(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "wheel");
+  const fn = py.pyimport("ucc_math").run;
+  run = (req) => JSON.parse(String(fn(req)));
+}, 120_000);
+
+describe("ucc-math in Pyodide", () => {
+  for (const c of golden) {
+    it(c.name, () => {
+      const out = run(JSON.stringify(c.request));
+      expect(out.ok).toBe(true);
+      if (!out.ok) return;
+      for (const [k, v] of Object.entries(c.answer)) expect((out.answer as unknown as Record<string, string>)[k]).toBe(v);
+      expect(out.shape).toBe(c.shape);
+      if (c.math) expect(out.steps.at(-1)!.math).toEqual(c.math);
+    });
+  }
+
+  it("every starter frame calculates", () => {
+    for (const f of FRAMES) {
+      const out = run(JSON.stringify(toRequest(fromFrame(f))));
+      expect(out.ok, `${f.id}: ${out.ok ? "" : out.error}`).toBe(true);
+    }
+  });
+
+  it("starter answers are the ones a careful person gets", () => {
+    const answer = (id: string) => {
+      const out = run(JSON.stringify(toRequest(fromFrame(FRAMES.find((f) => f.id === id)!))));
+      return out.ok ? out.answer.display : out.error;
+    };
+    expect(answer("recipe")).toBe("450 g");
+    expect(answer("growth")).toBe("25%");
+    expect(answer("paint")).toBe("7 cans");
+    expect(answer("fit")).toBe("90 cm");
+    expect(answer("per-one")).toBe("$7.50");
+    expect(answer("buffer")).toBe("21 packs");
+    expect(answer("floor")).toBe("5 boxes");
+  });
+
+  it("rejects what it cannot do, with a reason", () => {
+    const out = run('{"v":1,"steps":[{"op":"__import__","inputs":{}}]}');
+    expect(out.ok).toBe(false);
+  });
+});

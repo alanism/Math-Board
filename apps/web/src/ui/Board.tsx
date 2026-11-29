@@ -1,0 +1,246 @@
+// The four cards of one problem:
+// Domain (the issue), Concept (knowns and the unknown), Representation (the picture), Reasoning (the working).
+import { useState, type ReactNode } from "react";
+import type { StepOut } from "../engine/protocol";
+import { sameNumber, stateOf } from "../model/plan";
+import { FRAMES } from "../model/templates";
+import type { Known, Problem } from "../model/types";
+import { Picture } from "./Picture";
+
+type Lane = "domain" | "concept" | "representation" | "reasoning";
+
+const LANE: Record<Lane, { tag: string; name: string; color: string }> = {
+  domain: { tag: "Domain", name: "The issue", color: "var(--ll-sticky-yellow)" },
+  concept: { tag: "Concept", name: "What we know, what we want", color: "var(--ll-sticky-blue)" },
+  representation: { tag: "Representation", name: "The picture", color: "var(--ll-sticky-green)" },
+  reasoning: { tag: "Reasoning", name: "Working it out", color: "var(--ll-sticky-pink)" },
+};
+
+function Card({ lane, children, aside }: { lane: Lane; children: ReactNode; aside?: ReactNode }) {
+  const l = LANE[lane];
+  return (
+    <section className="sheet" aria-label={l.name}>
+      <header className="sheet-head">
+        <span className="lane-tag" style={{ background: l.color }}>{l.tag}</span>
+        <h2 className="sheet-title">{l.name}</h2>
+        {aside}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export interface BoardProps {
+  problem: Problem;
+  onEdit: (change: Partial<Problem>) => void; // input changes: bumps revision
+  onView: (change: Partial<Problem>) => void; // view changes: no recalculation
+}
+
+export function Board({ problem: p, onEdit, onView }: BoardProps) {
+  const st = stateOf(p);
+  const data = st.state === "verified" ? st.data : undefined;
+  const [focusRef, setFocusRef] = useState<string | null>(null);
+  const [stepIndex, setStepIndex] = useState<number | null>(null);
+  const [symbols, setSymbols] = useState(false);
+  const frame = FRAMES.find((f) => f.id === p.kindId);
+  const steps = data?.steps ?? [];
+  const shownStep: StepOut | undefined = steps[stepIndex ?? steps.length - 1] ?? steps[steps.length - 1];
+  const multi = p.steps.length > 1;
+  const reveal = !!p.revealed;
+
+  const setKnown = (id: string, field: keyof Known, value: string) =>
+    onEdit({ knowns: p.knowns.map((k) => (k.id === id ? { ...k, [field]: value } : k)) });
+
+  const verdict = p.yourAnswer && data ? sameNumber(p.yourAnswer, data.answer.value) : null;
+
+  return (
+    <div className="board">
+      <Card lane="domain">
+        <input
+          className="title-input"
+          aria-label="Problem title"
+          value={p.title}
+          onChange={(e) => onView({ title: e.target.value })}
+        />
+        <textarea
+          className="issue"
+          aria-label="Describe the issue in your own words"
+          value={p.issue}
+          rows={4}
+          onChange={(e) => onView({ issue: e.target.value })}
+        />
+        {frame && (
+          <p className="frame-note">
+            <strong>{/[.?!]$/.test(frame.name) ? frame.name : `${frame.name}.`}</strong> {frame.question}
+          </p>
+        )}
+      </Card>
+
+      <Card
+        lane="concept"
+        aside={
+          <span className="shape-badge" title={data?.kind}>
+            {multi ? `Multi-step · ${p.steps.length} steps` : "One step"}
+          </span>
+        }
+      >
+        <table className="knowns">
+          <thead>
+            <tr>
+              <th>Known</th>
+              <th>Amount</th>
+              <th>Unit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.knowns.map((k) => (
+              <tr key={k.id} className={focusRef === k.id ? "is-focus" : undefined}>
+                <td>
+                  <input aria-label={`Name of ${k.label}`} value={k.label} onChange={(e) => setKnown(k.id, "label", e.target.value)} />
+                  {k.hint && <small>{k.hint}</small>}
+                </td>
+                <td>
+                  <input
+                    className="num"
+                    inputMode="decimal"
+                    aria-label={`Amount for ${k.label}`}
+                    value={k.value}
+                    onChange={(e) => setKnown(k.id, "value", e.target.value)}
+                  />
+                </td>
+                <td>
+                  <input className="unit" aria-label={`Unit for ${k.label}`} value={k.unit} onChange={(e) => setKnown(k.id, "unit", e.target.value)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="want">
+          <span className="unknown">?</span> <strong>Unknown:</strong>{" "}
+          <input aria-label="What we want to find" value={p.want} onChange={(e) => onView({ want: e.target.value })} />
+        </p>
+        <ol className="plan">
+          {p.steps.map((s, i) => (
+            <li key={s.id}>
+              <button type="button" className="linkish" onClick={() => setStepIndex(i)} aria-pressed={(stepIndex ?? p.steps.length - 1) === i}>
+                {s.label}
+              </button>
+              {data?.steps[i] && <span className="kind"> · {data.steps[i].kind}</span>}
+            </li>
+          ))}
+        </ol>
+      </Card>
+
+      <Card
+        lane="representation"
+        aside={multi && steps.length > 0 ? <span className="step-of">step {(stepIndex ?? steps.length - 1) + 1} of {steps.length}</span> : undefined}
+      >
+        {st.state === "verified" && shownStep ? (
+          <>
+            <Picture data={shownStep.picture} reveal={reveal} title={shownStep.label} />
+            <p className="caption">{shownStep.label}</p>
+          </>
+        ) : st.state === "pending" ? (
+          <p className="pending" role="status">Recalculating…</p>
+        ) : st.state === "error" ? (
+          <p className="error" role="alert">{st.message}</p>
+        ) : null}
+      </Card>
+
+      <Card
+        lane="reasoning"
+        aside={
+          <label className="symbols-toggle">
+            <input type="checkbox" checked={symbols} onChange={(e) => setSymbols(e.target.checked)} /> symbols
+          </label>
+        }
+      >
+        <div className="actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={p.hintsShown >= p.steps.length}
+            onClick={() => onView({ hintsShown: Math.min(p.hintsShown + 1, p.steps.length) })}
+          >
+            Get a hint
+          </button>
+          <button type="button" className="btn btn-primary" disabled={st.state !== "verified"} onClick={() => onView({ revealed: true, hintsShown: p.steps.length })}>
+            Check my numbers
+          </button>
+        </div>
+
+        {!reveal && p.hintsShown > 0 && (
+          <ol className="hints">
+            {p.steps.slice(0, p.hintsShown).map((s, i) => (
+              <li key={s.id}>
+                <strong>Step {i + 1}{multi ? ` of ${p.steps.length}` : ""}:</strong> {s.label.toLowerCase()}
+                {data?.steps[i] && <> — that's {article(data.steps[i].kind)}.</>}
+                {i === p.hintsShown - 1 && data?.steps[i] && <HintQuestion step={data.steps[i]} />}
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {reveal && st.state === "verified" && data && (
+          <ol className="working">
+            {data.steps.map((s, i) => (
+              <li key={s.id} onMouseEnter={() => setStepIndex(i)}>
+                <h3>{multi ? `${i + 1}. ` : ""}{s.label}</h3>
+                <p className="uses">
+                  {s.inputs.map((inp, j) => (
+                    <span
+                      key={j}
+                      className="chip"
+                      onMouseEnter={() => setFocusRef(inp.ref)}
+                      onMouseLeave={() => setFocusRef(null)}
+                      title={`${inp.role.replace("_", " ")}: ${inp.label}`}
+                    >
+                      {inp.label} {inp.display}
+                    </span>
+                  ))}
+                </p>
+                {s.say.map((line, j) => (
+                  <p key={j} className="say">{line}</p>
+                ))}
+                {symbols && <pre className="math">{s.math.join("\n")}</pre>}
+                <p className="result">= <strong>{s.result.display}</strong></p>
+              </li>
+            ))}
+          </ol>
+        )}
+        {reveal && st.state !== "verified" && <p className="pending">The working will appear when the numbers are checked.</p>}
+
+        <div className="your-answer">
+          <label>
+            Your answer{" "}
+            <input value={p.yourAnswer ?? ""} onChange={(e) => onView({ yourAnswer: e.target.value })} placeholder={data ? `in ${data.answer.unit || "plain numbers"}` : ""} />
+          </label>
+          {verdict === true && reveal && <span className="ok">✓ matches</span>}
+          {verdict === true && !reveal && <span className="ok">✓ that's right</span>}
+          {verdict === false && <span className="no">not quite{reveal && data ? ` — the engine gets ${data.answer.display}` : ""}</span>}
+        </div>
+        <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : ""}</p>
+      </Card>
+    </div>
+  );
+}
+
+function article(kind: string): string {
+  return /^[aeiou]/i.test(kind) ? `an ${kind}` : `a ${kind}`;
+}
+
+function HintQuestion({ step }: { step: StepOut }) {
+  const q: Record<string, string> = {
+    scale: "How many times bigger is the new size than the old one?",
+    percent_change: "Cut the starting amount into equal pieces. How many pieces is the change?",
+    percent_of: "What is 10% of it? Build up from there.",
+    add: "Lay the pieces end to end. How long is the whole line?",
+    subtract: "Start with the whole. What's left after you take the part away?",
+    rectangle_area: "Picture rows of squares. How many in a row, and how many rows?",
+    times: "How many copies, and how big is each one?",
+    share: "Cut the whole into equal pieces, one for each. How big is one piece?",
+    round_up_packs: "How many packs make it to the line? Remember you can't buy part of one.",
+    convert: "How many of the small unit make one of the big unit?",
+  };
+  return <p className="hint-q">{q[step.op] ?? "What would you draw first?"}</p>;
+}
