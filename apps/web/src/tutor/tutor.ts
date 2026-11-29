@@ -8,7 +8,9 @@ import { applyFrame, parseFrame, type FrameProposal } from "./frame";
 import { allowedFrom, guard } from "./guard";
 import type { ChatMessage, ChatReply, ChatRequest } from "./meta";
 import { contextBlock, developerPrompt, type Share, type TutorMode } from "./prompt";
-import { CALCULATE, PROPOSE_FRAME, normalizeKnowns, normalizeSteps } from "./tools";
+import { CALCULATE, DRAW_ON_BOARD, PROPOSE_FRAME, normalizeKnowns, normalizeSteps } from "./tools";
+import { applyDrawActions } from "./boardview";
+import { EMPTY_SKETCH, type Sketch } from "../model/sketch";
 
 export interface TutorTurn {
   mode: TutorMode;
@@ -20,9 +22,12 @@ export interface TutorTurn {
   frameError?: string;
   calculations: number;
   model: string;
+  drawing?: Sketch; // the board after the tutor's drawing actions, applied as one change
+  drawn: string[];
 }
 
 export interface TutorDeps {
+  snapshot?: string; // PNG data URL of the board, sent when the drawing is shared
   mascot?: import("../assistant/mascots").Mascot;
   chat: (req: ChatRequest) => Promise<ChatReply>;
   evaluate: (req: EngineRequest) => Promise<EngineResponse>;
@@ -34,11 +39,21 @@ const MAX_ROUNDS = 6;
 
 export async function runTurn(p: Problem, mode: TutorMode, question: string, share: Share, engine: EngineOk | undefined, deps: TutorDeps): Promise<TutorTurn> {
   const ask = question.trim() || defaultQuestion(mode);
+  if (mode === "draw") share = { ...share, drawing: true }; // drawing needs to see the board
   const messages: ChatMessage[] = [
     { role: "developer", content: developerPrompt(mode, deps.mascot) },
-    { role: "user", content: `${contextBlock(p, share, engine, mode === "check")}\n\n${ask}` },
+    {
+      role: "user",
+      content:
+        share.drawing && deps.snapshot
+          ? [{ type: "text", text: `${contextBlock(p, share, engine, mode === "check")}\n\n${ask}` }, { type: "image_url", image_url: { url: deps.snapshot } }]
+          : `${contextBlock(p, share, engine, mode === "check")}\n\n${ask}`,
+    },
   ];
-  const tools = mode === "frame" ? [PROPOSE_FRAME, CALCULATE] : [CALCULATE];
+  const canDraw = mode === "draw" || (mode === "ask" && share.drawing);
+  const tools = mode === "frame" ? [PROPOSE_FRAME, CALCULATE] : canDraw ? [DRAW_ON_BOARD, CALCULATE] : [CALCULATE];
+  let drawing: Sketch | undefined;
+  const drawn: string[] = [];
   const trusted: string[] = [ask, JSON.stringify(p.knowns.map((k) => k.value))];
   if (engine && mode !== "hint") trusted.push(JSON.stringify(engine));
   let frame: TutorTurn["frame"];
@@ -54,7 +69,7 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
       const allowed = allowedFrom(...trusted);
       const forbidden = mode === "hint" && engine ? engine.answer.value : undefined;
       const g = guard(r.message.content ?? "", allowed, forbidden);
-      return { mode, question: ask, reply: g.text.trim(), hidden: g.hidden, leakedAnswer: g.leakedAnswer, frame, frameError, calculations, model };
+      return { mode, question: ask, reply: g.text.trim(), hidden: g.hidden, leakedAnswer: g.leakedAnswer, frame, frameError, calculations, model, drawing, drawn };
     }
     messages.push({ role: "assistant", content: r.message.content ?? null, tool_calls: calls });
     for (const call of calls) {
@@ -84,12 +99,19 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
         frameError = check.ok || parsed.frame.missing.length ? undefined : check.error;
         trusted.push(JSON.stringify(parsed.frame.knowns));
         messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(check.ok ? { ok: true, shape: check.shape, kind: check.kind } : { ok: false, error: check.error }) });
+      } else if (call.function.name === "draw_on_board" && canDraw) {
+        const before = drawing ?? p.sketch ?? EMPTY_SKETCH;
+        const allowed = allowedFrom(...trusted);
+        const res = applyDrawActions(before, (args as { actions?: unknown }).actions, p.knowns.map((k) => k.id), (t) => guard(t, allowed).text);
+        drawing = res.sketch;
+        drawn.push(...res.applied);
+        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ ok: res.errors.length === 0, applied: res.applied, errors: res.errors }) });
       } else {
         messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ ok: false, error: "Unknown tool." }) });
       }
     }
   }
-  return { mode, question: ask, reply: "The tutor went round in circles, so I stopped it. Try asking more simply.", hidden: [], leakedAnswer: false, frame, frameError, calculations, model };
+  return { mode, question: ask, reply: "The tutor went round in circles, so I stopped it. Try asking more simply.", hidden: [], leakedAnswer: false, frame, frameError, calculations, model, drawing, drawn };
 }
 
 function defaultQuestion(mode: TutorMode): string {
@@ -97,6 +119,7 @@ function defaultQuestion(mode: TutorMode): string {
     hint: "Give me a hint for the next step.",
     check: "Check my numbers and show the working.",
     frame: "Help me put this into math: what do we know, what do we want, and what are the steps?",
+    draw: "Draw this problem on my board so I can see it.",
     ask: "Help me with this problem.",
   }[mode];
 }

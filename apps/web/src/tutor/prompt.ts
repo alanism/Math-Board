@@ -2,8 +2,9 @@
 import type { EngineOk } from "../engine/protocol";
 import type { Problem } from "../model/types";
 import type { Mascot } from "../assistant/mascots";
+import { boardJson } from "./boardview";
 
-export type TutorMode = "ask" | "hint" | "check" | "frame";
+export type TutorMode = "ask" | "hint" | "check" | "frame" | "draw";
 
 export interface Share {
   issue: boolean;
@@ -26,7 +27,8 @@ const MODE: Record<TutorMode, string> = {
   hint: "Mode: HINT. Give one nudge: a picture to draw or a smaller case to try, then ask one question. Do not state the final answer or any number that is the final answer. You may use calculate privately to check your hint is sound.",
   check: "Mode: CHECK. Give the answer with its working, step by step in plain sentences, every number from calculate. If the user gave their own answer, say whether it matches and where it went wrong.",
   frame: "Mode: FRAME. Call propose_frame once with the knowns, the unknown and the steps that solve the issue. The proposal appears for the user to accept or not; it is not on their board until they choose 'Use this frame', so never say you've added it. Then say in one or two sentences why the steps are in that order and whether it's one step or several. Don't state the answer.",
-  ask: "Mode: QUESTION. Answer what they asked about this problem. If they ask for the answer, give it with working from calculate.",
+  draw: "Mode: DRAW. Look at the board snapshot and JSON. Use draw_on_board to draw the problem clearly, the Greek way: lengths as segments, areas as rectangles, roughly to scale with the knowns. Tie labels to knowns with ref and mark the unknown with ref '?'. Put new work in the free area and don't erase the user's marks unless they ask. Then say in one or two sentences what you drew and what to look at. Don't state the answer.",
+  ask: "Mode: QUESTION. If the user asks you to draw, move or erase something on the board, use draw_on_board. Answer what they asked about this problem. If they ask for the answer, give it with working from calculate.",
 };
 
 export function persona(m?: Mascot): string {
@@ -49,9 +51,8 @@ export function contextBlock(p: Problem, share: Share, engine?: EngineOk, includ
     parts.push(`Current plan (${p.steps.length === 1 ? "one step" : `${p.steps.length} steps`}):\n${plan}`);
     if (includeAnswer && engine) parts.push(`Engine's checked answer: ${engine.answer.display}`);
   }
-  if (share.drawing && p.sketch?.labels.length) {
-    const labels = p.sketch.labels.map((l) => (l.ref ? `label tied to ${l.ref}` : `note "${l.text ?? ""}"`)).join("; ");
-    parts.push(`Their drawing: ${p.sketch.strokes.length} marks; ${labels}`);
+  if (share.drawing) {
+    parts.push(`The board as JSON (the attached image shows the same drawing with a coordinate grid, and the engine's picture on the right):\n${JSON.stringify(boardJson(p, engine, includeAnswer))}`);
   }
   if (p.yourAnswer?.trim()) parts.push(`The user's own answer: ${p.yourAnswer.trim()}`);
   return parts.length ? `Shared from the board:\n${parts.join("\n\n")}` : "The user shared nothing from the board.";

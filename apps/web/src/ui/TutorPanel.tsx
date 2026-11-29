@@ -11,6 +11,8 @@ import { mascot as mascotOf, setActivity } from "../assistant/mascots";
 import { chat, MetaError } from "../tutor/meta";
 import type { Share, TutorMode } from "../tutor/prompt";
 import { VoicePanel } from "./VoicePanel";
+import { drawingSvg, snapshotPng, standaloneSvg } from "../tutor/boardview";
+import { UNKNOWN_REF, EMPTY_SKETCH, type Sketch } from "../model/sketch";
 
 const history = new Map<string, TutorTurn[]>(); // this session's conversation, per problem
 
@@ -21,9 +23,10 @@ export interface TutorPanelProps {
   onOpenKeys: () => void;
   onEdit: (change: Partial<Problem>) => void;
   onKeep: (change: Partial<Problem>) => void; // undoable, no recalculation
+  onDrew: (sketch: Sketch) => void; // the tutor's drawing, as one undoable change
 }
 
-export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onKeep }: TutorPanelProps) {
+export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onKeep, onDrew }: TutorPanelProps) {
   const [share, setShare] = useState<Share>({ issue: true, knowns: true, drawing: false });
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState<TutorMode | null>(null);
@@ -51,13 +54,18 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
     setError(null);
     setActivity("tutor", "working");
     try {
-      const turn = await runTurn(p, mode, mode === "ask" ? question : "", share, data, {
+      const sees = share.drawing || mode === "draw";
+      const shareNow = sees ? { ...share, drawing: true } : share;
+      const snapshot = sees ? await boardSnapshot(p) : undefined;
+      const turn = await runTurn(p, mode, mode === "ask" ? question : "", shareNow, data, {
+        snapshot,
         chat: (req) => chat(req, { base: settings.metaBase, key: settings.metaKey }),
         evaluate: (req) => engine().evaluate(req),
         model: textModel(settings),
         effort: settings.effort,
         mascot: m,
       });
+      if (turn.drawing && turn.drawn.length) onDrew(turn.drawing);
       const next = [...turns, turn].slice(-20);
       history.set(p.id, next);
       setTurns(next);
@@ -91,6 +99,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
         <button type="button" className="btn" disabled={!!busy} onClick={() => ask("frame")}>{busy === "frame" ? "Thinking…" : "Help me frame this"}</button>
         <button type="button" className="btn" disabled={!!busy} onClick={() => ask("hint")}>{busy === "hint" ? "Thinking…" : "Hint in words"}</button>
         <button type="button" className="btn" disabled={!!busy || !data} onClick={() => ask("check")}>{busy === "check" ? "Thinking…" : "Explain the check"}</button>
+        <button type="button" className="btn" disabled={!!busy} onClick={() => ask("draw")}>{busy === "draw" ? "Drawing…" : "Draw it for me"}</button>
       </div>
       <form
         className="tutor-ask"
@@ -139,6 +148,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
             )}
             {t.frameError && !t.frame && <p className="error">The tutor's frame couldn't be used: {t.frameError}</p>}
             <p className="tutor-a">{t.reply}</p>
+            {t.drawn.length > 0 && <p className="tutor-drew">{m.name} drew {t.drawn.length} thing{t.drawn.length === 1 ? "" : "s"} on your board in green. Ctrl+Z removes them.</p>}
             {t.hidden.length > 0 && (
               <p className="guard-note">
                 {t.leakedAnswer ? "The answer was hidden because you asked for a hint. " : ""}
@@ -170,4 +180,19 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
       )}
     </div>
   );
+}
+
+/** The drawing (with a coordinate grid) beside the engine's picture, as one PNG. */
+async function boardSnapshot(p: Problem): Promise<string | undefined> {
+  try {
+    const label = (ref: string) => {
+      if (ref === UNKNOWN_REF) return `? ${p.want}`;
+      const k = p.knowns.find((x) => x.id === ref);
+      return k ? `${k.value} ${k.unit} (${k.label})` : ref;
+    };
+    const engineEl = document.querySelector<SVGSVGElement>(".rep-engine svg");
+    return await snapshotPng(drawingSvg(p.sketch ?? EMPTY_SKETCH, label), engineEl ? standaloneSvg(engineEl) : undefined);
+  } catch {
+    return undefined; // the JSON still describes the board
+  }
 }

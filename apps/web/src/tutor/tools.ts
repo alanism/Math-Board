@@ -158,3 +158,41 @@ export function normalizeSteps(raw: unknown): PlanStep[] {
     return { id: s(o.id, 40), op, label: s(o.label, 80) || s(o.id, 40), inputs, params: Object.keys(params).length ? params : undefined };
   });
 }
+
+export const DRAW_ON_BOARD: ToolDef = {
+  type: "function",
+  function: {
+    name: "draw_on_board",
+    description:
+      "Draw on the user's board, the way Euclid would: lengths as straight lines, areas as rectangles, circles with a compass. " +
+      "Coordinates are board units (x right, y down); use the board JSON and the snapshot's grid to place things, and keep new work in the free area unless asked to change existing marks. " +
+      "Tie labels to knowns with ref (a known id, or '?' for the unknown) instead of writing numbers. Your marks appear in green and the user can undo them in one step.",
+    parameters: {
+      type: "object",
+      properties: {
+        actions: {
+          type: "array",
+          maxItems: 24,
+          items: {
+            type: "object",
+            properties: {
+              do: { type: "string", enum: ["add_line", "add_rect", "add_circle", "add_label", "move", "erase"] },
+              x1: { type: "number", description: "start x (add_line/add_rect corner/add_circle centre/add_label position)" },
+              y1: { type: "number" },
+              x2: { type: "number", description: "end x (add_line end/add_rect opposite corner/add_circle point on the rim)" },
+              y2: { type: "number" },
+              ref: { type: "string", description: "add_label: id of a known, or '?' for the unknown" },
+              text: { type: "string", description: "add_label: short words, only when no known fits" },
+              points_at: { type: "string", description: "add_label: id of a mark the label points at" },
+              id: { type: "string", description: "move/erase: id of an existing mark or label" },
+              dx: { type: "number" },
+              dy: { type: "number" },
+            },
+            required: ["do"],
+          },
+        },
+      },
+      required: ["actions"],
+    },
+  },
+};

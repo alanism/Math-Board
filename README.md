@@ -49,6 +49,12 @@ With a Meta key, the Reasoning card adds **Ask the tutor** (`muse-spark-1.3-cont
 
 The tutor must use the `calculate` tool, which runs the local Python engine, for every number. The **number guard** hides (▢) any number in a reply that you didn't give and the engine didn't calculate. In hint mode it also hides the final answer. You choose what to share (issue, knowns and plan, drawing); other problems are never sent. **Keep as note** saves a reply to the board, and Ctrl+Z undoes it.
 
+### Companions, modes and drawing
+
+- **Companions.** Pick Phaedra, Clio, Soteria or Calypso by clicking the round avatar in the top bar. The avatar shows when the companion is ready, working or listening. Each companion has its own manner and its own ElevenLabs voice: Jessica, Lauren, Hope and Siren. The art is the UCC-ai-mascots v1.0.0 release, bundled under `apps/web/public/mascots` with checksums.
+- **Casual / Thinking.** Casual uses `muse-spark-1.3-contributor` for typed answers and `eleven_realtime_v1_mini` for voice. Thinking uses `muse-wonder-1.0` and `eleven_realtime_v1_max`, for harder math and better drawings, at Standard rates.
+- **The tutor sees the board.** When you share the drawing, or press **Draw it for me**, the tutor gets a PNG snapshot (your drawing with a coordinate grid, beside the engine's picture) and the board as JSON. It can draw lines, rectangles and compass circles, add labels tied to your knowns or to "?", and move or erase marks with `draw_on_board`. Its marks are green, capped at 24 actions per turn, and land as one change that Ctrl+Z removes.
+
 ### Voice
 
 With an ElevenLabs key, **Talk it through** starts a voice call with Eleven Realtime (`eleven_realtime_v1_mini`, voice "brian").

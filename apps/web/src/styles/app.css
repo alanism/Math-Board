@@ -963,3 +963,8 @@ body {
   align-items: center;
   gap: 6px;
 }
+.tutor-drew {
+  margin: 2px 0;
+  font-size: 0.88rem;
+  color: var(--ll-check-ink);
+}

@@ -51,6 +51,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
   const [focusRef, setFocusRef] = useState<string | null>(null);
   const [stepIndex, setStepIndex] = useState<number | null>(null);
   const [symbols, setSymbols] = useState(false);
+  const [fitKey, setFitKey] = useState(0);
   const frame = FRAMES.find((f) => f.id === p.kindId);
   const steps = data?.steps ?? [];
   const shownStep: StepOut | undefined = steps[stepIndex ?? steps.length - 1] ?? steps[steps.length - 1];
@@ -154,6 +155,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
               want={p.want}
               answer={reveal && data ? data.answer.display : undefined}
               onChange={onSketch}
+              fitKey={fitKey}
               onKnown={(id, value, unit) => onEdit({ knowns: p.knowns.map((k) => (k.id === id ? { ...k, value, unit } : k)) })}
             />
           </div>
@@ -254,7 +256,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
           {verdict === false && <span className="no">not quite{reveal && data ? ` — the engine gets ${data.answer.display}` : ""}</span>}
         </div>
         <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : ""}</p>
-        <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} />
+        <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} onDrew={(sk) => { onSketch(sk); setFitKey((k) => k + 1); }} />
       </Card>
     </div>
   );

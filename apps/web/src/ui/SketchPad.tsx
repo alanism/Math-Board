@@ -66,9 +66,10 @@ export interface SketchPadProps {
   answer?: string; // shown on the unknown's label once the user has checked
   onChange: (sk: Sketch) => void;
   onKnown: (id: string, value: string, unit: string) => void;
+  fitKey?: number; // bump to fit the view to the drawing (after the tutor draws)
 }
 
-export function SketchPad({ sketch, knowns, want, answer, onChange, onKnown }: SketchPadProps) {
+export function SketchPad({ sketch, knowns, want, answer, onChange, onKnown, fitKey }: SketchPadProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const liveRef = useRef<SVGPathElement>(null);
@@ -92,6 +93,13 @@ export function SketchPad({ sketch, knowns, want, answer, onChange, onKnown }: S
     // only on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (fitKey && el) setView(fitView(sketch, el.clientWidth, el.clientHeight));
+    // only when asked
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey]);
 
   // Wheel: pinch-zoom on trackpads (ctrlKey) or pan. Needs a non-passive listener.
   useEffect(() => {
