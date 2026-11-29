@@ -57,6 +57,17 @@ describe("only current results are verified", () => {
   });
 });
 
+describe("unfilled knowns", () => {
+  it("an empty known that no step uses is left out of the calculation", async () => {
+    const { toRequest } = await import("./plan");
+    const p = fromFrame(FRAMES[0]);
+    const withMissing = { ...p, knowns: [...p.knowns, { id: "price", label: "price", value: "", unit: "" }] };
+    expect(Object.keys(toRequest(withMissing).knowns)).not.toContain("price");
+    const used = { ...withMissing, knowns: withMissing.knowns.map((k) => (k.id === "flour" ? { ...k, value: "" } : k)) };
+    expect(Object.keys(toRequest(used).knowns)).toContain("flour");
+  });
+});
+
 describe("checking the user's own answer exactly", () => {
   it.each([
     ["450", "450", true],

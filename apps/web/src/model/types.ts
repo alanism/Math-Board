@@ -33,9 +33,18 @@ export interface Problem {
   yourAnswer?: string;
   revealed?: boolean; // user asked to check: show results on the picture and the working
   sketch?: Sketch; // the user's own drawing
+  notes?: TutorNote[]; // tutor replies the user chose to keep
   hintsShown: number;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface TutorNote {
+  id: string;
+  text: string;
+  mode: string;
+  model: string;
+  at: number;
 }
 
 export type ProblemState =

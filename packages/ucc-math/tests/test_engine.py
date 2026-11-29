@@ -104,3 +104,9 @@ def test_percent_change_matches_definition(before, after):
            "steps": [{"op": "percent_change", "inputs": {"original": "#b", "new": "#a"}}]}
     out = evaluate(req)
     assert Fraction(out["answer"]["value"]) == Fraction(after - before, before) * 100
+
+
+@pytest.mark.parametrize("plural, one", [("boxes", "box"), ("cans", "can"), ("berries", "berry"), ("glass", "glass"), ("friends", "friend"), ("dishes", "dish")])
+def test_singular_nouns_in_sentences(plural, one):
+    from ucc_math.operations import singular
+    assert singular(plural) == one

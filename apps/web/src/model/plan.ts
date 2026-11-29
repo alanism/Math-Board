@@ -7,8 +7,14 @@ export function revKey(p: Problem): string {
 }
 
 export function toRequest(p: Problem): EngineRequest {
+  // A known nobody has filled in yet only matters if a step uses it; otherwise it would
+  // block the whole calculation for information the plan doesn't need.
+  const used = new Set(p.steps.flatMap((s) => Object.values(s.inputs).flat()));
   const knowns: EngineRequest["knowns"] = {};
-  for (const k of p.knowns) knowns[k.id] = { value: k.value, unit: k.unit, label: k.label };
+  for (const k of p.knowns) {
+    if (!k.value.trim() && !used.has(k.id)) continue;
+    knowns[k.id] = { value: k.value, unit: k.unit, label: k.label };
+  }
   const ref = (id: string) => `#${id}`;
   const steps: StepIn[] = p.steps.map((s) => ({
     id: s.id,

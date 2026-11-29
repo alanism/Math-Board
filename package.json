@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["apps/web"],
+  "workspaces": [
+    "apps/web"
+  ],
   "scripts": {
     "build:py": "node scripts/build-py.mjs",
     "dev": "npm run build:py && npm run dev -w @math-board/web",
@@ -12,6 +14,7 @@
     "test:py": "cd packages/ucc-math && uv run pytest -q",
     "test:web": "npm run test -w @math-board/web",
     "typecheck": "npm run typecheck -w @math-board/web",
-    "test": "npm run test:py && npm run build:py && npm run typecheck && npm run test:web"
+    "test": "npm run test:py && npm run build:py && npm run typecheck && npm run test:web",
+    "mock:meta": "node scripts/mock-meta.mjs"
   }
 }

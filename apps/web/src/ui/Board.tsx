@@ -8,6 +8,8 @@ import type { Known, Problem } from "../model/types";
 import { EMPTY_SKETCH, reconcile, type Sketch } from "../model/sketch";
 import { Picture } from "./Picture";
 import { SketchPad } from "./SketchPad";
+import { TutorPanel } from "./TutorPanel";
+import type { AiSettings } from "../tutor/keys";
 
 type Lane = "domain" | "concept" | "representation" | "reasoning";
 
@@ -37,9 +39,12 @@ export interface BoardProps {
   onEdit: (change: Partial<Problem>) => void; // input changes: bumps revision
   onView: (change: Partial<Problem>) => void; // view changes: no recalculation
   onSketch: (sketch: Sketch) => void; // drawing changes: undoable, no recalculation
+  onKeep: (change: Partial<Problem>) => void; // kept notes: undoable, no recalculation
+  settings: AiSettings;
+  onOpenKeys: () => void;
 }
 
-export function Board({ problem: p, onEdit, onView, onSketch }: BoardProps) {
+export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, onOpenKeys }: BoardProps) {
   const st = stateOf(p);
   const data = st.state === "verified" ? st.data : undefined;
   const [focusRef, setFocusRef] = useState<string | null>(null);
@@ -241,6 +246,7 @@ export function Board({ problem: p, onEdit, onView, onSketch }: BoardProps) {
           {verdict === false && <span className="no">not quite{reveal && data ? ` — the engine gets ${data.answer.display}` : ""}</span>}
         </div>
         <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : ""}</p>
+        <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} />
       </Card>
     </div>
   );

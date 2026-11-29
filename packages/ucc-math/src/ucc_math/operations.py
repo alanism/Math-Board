@@ -49,6 +49,18 @@ def _same(a: Quantity, b: Quantity, why: str) -> Quantity:
         raise OperationError(f"{why}: {err}") from None
 
 
+def singular(noun: str) -> str:
+    """'boxes' → 'box', 'cans' → 'can', 'berries' → 'berry', 'glass' stays 'glass'."""
+    low = noun.lower()
+    if low.endswith(("ses", "xes", "zes", "ches", "shes")) and len(noun) > 4:
+        return noun[:-2]
+    if low.endswith("ies") and len(noun) > 4:
+        return noun[:-3] + "y"
+    if low.endswith("s") and not low.endswith("ss") and len(noun) > 2:
+        return noun[:-1]
+    return noun
+
+
 def _countlike(q: Quantity) -> bool:
     return q.unit.dim in ("count", "none")
 
@@ -207,7 +219,7 @@ def share(total: Quantity, by: Quantity, **_: object) -> Outcome:
         raise OperationError("You can't share between 0.")
     if _countlike(by):
         each = Quantity(total.value / by.value, total.unit)
-        noun = by.unit.symbol.rstrip("s") if by.unit.dim == "count" and by.unit.symbol else "each"
+        noun = singular(by.unit.symbol) if by.unit.dim == "count" and by.unit.symbol else "each"
         return Outcome(
             each,
             say=[f"Share {_n(total)} equally across {_n(by)}: {_n(each)} per {noun}."],
@@ -245,7 +257,7 @@ def round_up_packs(need: Quantity, per_pack: Quantity, pack: str = "packs", **_:
     whole = max(0, ceil(exact))
     unit = parse_unit(pack or "packs")
     spare = Quantity(whole * per.value - need.value, need.unit)
-    say = [f"One {unit.symbol.rstrip('s')} gives {_n(per)}, and you need {_n(need)}.",
+    say = [f"One {singular(unit.symbol)} gives {_n(per)}, and you need {_n(need)}.",
            f"That is {friendly(exact)} of them, but you can only buy whole ones: {whole} {unit.symbol}."]
     if spare.value:
         say.append(f"You'll have {_n(spare)} spare.")

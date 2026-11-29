@@ -1,0 +1,161 @@
+// Ask the tutor (Meta Muse Spark, with the user's own key). Numbers in replies come only from
+// the local engine; anything else is hidden. The user chooses what to share and what to keep.
+import { useState } from "react";
+import { engine } from "../engine/client";
+import type { EngineOk } from "../engine/protocol";
+import { newId } from "../model/templates";
+import type { Problem } from "../model/types";
+import { applyFrame, runTurn, type TutorTurn } from "../tutor/tutor";
+import type { AiSettings } from "../tutor/keys";
+import { chat, MetaError } from "../tutor/meta";
+import type { Share, TutorMode } from "../tutor/prompt";
+
+const history = new Map<string, TutorTurn[]>(); // this session's conversation, per problem
+
+export interface TutorPanelProps {
+  problem: Problem;
+  data?: EngineOk;
+  settings: AiSettings;
+  onOpenKeys: () => void;
+  onEdit: (change: Partial<Problem>) => void;
+  onKeep: (change: Partial<Problem>) => void; // undoable, no recalculation
+}
+
+export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onKeep }: TutorPanelProps) {
+  const [share, setShare] = useState<Share>({ issue: true, knowns: true, drawing: false });
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState<TutorMode | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [turns, setTurns] = useState<TutorTurn[]>(() => history.get(p.id) ?? []);
+
+  if (!settings.metaKey) {
+    return (
+      <div className="tutor tutor-off">
+        <p>
+          <strong>Tutor:</strong> <button type="button" className="linkish" onClick={onOpenKeys}>add your Meta key</button> to ask for help framing, hints in your own words, or a check with explanations.
+        </p>
+      </div>
+    );
+  }
+
+  const ask = async (mode: TutorMode) => {
+    setBusy(mode);
+    setError(null);
+    try {
+      const turn = await runTurn(p, mode, mode === "ask" ? question : "", share, data, {
+        chat: (req) => chat(req, { base: settings.metaBase, key: settings.metaKey }),
+        evaluate: (req) => engine().evaluate(req),
+        model: settings.metaModel,
+        effort: settings.effort,
+      });
+      const next = [...turns, turn].slice(-20);
+      history.set(p.id, next);
+      setTurns(next);
+      if (mode === "ask") setQuestion("");
+    } catch (err) {
+      setError(err instanceof MetaError ? err.message : "Something went wrong asking the tutor.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const keep = (t: TutorTurn) =>
+    onKeep({ notes: [...(p.notes ?? []), { id: newId("n"), text: t.reply, mode: t.mode, model: t.model, at: Date.now() }] });
+
+  return (
+    <div className="tutor">
+      <div className="tutor-head">
+        <strong>Ask the tutor</strong>
+        <span className="tutor-share" role="group" aria-label="What to share with the tutor">
+          share:
+          {(["issue", "knowns", "drawing"] as const).map((k) => (
+            <label key={k} className="chip-toggle">
+              <input type="checkbox" checked={share[k]} onChange={(e) => setShare((s) => ({ ...s, [k]: e.target.checked }))} />
+              {k === "knowns" ? "knowns & plan" : k}
+            </label>
+          ))}
+        </span>
+      </div>
+      <div className="actions">
+        <button type="button" className="btn" disabled={!!busy} onClick={() => ask("frame")}>{busy === "frame" ? "Thinking…" : "Help me frame this"}</button>
+        <button type="button" className="btn" disabled={!!busy} onClick={() => ask("hint")}>{busy === "hint" ? "Thinking…" : "Hint in words"}</button>
+        <button type="button" className="btn" disabled={!!busy || !data} onClick={() => ask("check")}>{busy === "check" ? "Thinking…" : "Explain the check"}</button>
+      </div>
+      <form
+        className="tutor-ask"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (question.trim()) void ask("ask");
+        }}
+      >
+        <input aria-label="Ask about this problem" placeholder="Ask about this problem…" value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={1000} />
+        <button type="submit" className="btn" disabled={!!busy || !question.trim()}>{busy === "ask" ? "…" : "Ask"}</button>
+      </form>
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <ol className="tutor-turns" aria-live="polite">
+        {turns.map((t, i) => (
+          <li key={i} className="tutor-turn">
+            <p className="tutor-q">{t.question}</p>
+            {t.frame && (
+              <div className="frame-proposal">
+                <p><strong>Proposed frame:</strong> {t.frame.title}. Unknown: {t.frame.want}.</p>
+                <ul>
+                  {t.frame.knowns.map((k) => (
+                    <li key={k.id}>{k.label}: {k.value} {k.unit}</li>
+                  ))}
+                  {t.frame.missing.map((m, j) => (
+                    <li key={`m${j}`} className="missing">? {m} (not given)</li>
+                  ))}
+                </ul>
+                <ol>
+                  {t.frame.steps.map((s) => (
+                    <li key={s.id}>{s.label}</li>
+                  ))}
+                </ol>
+                <p className="frame-check">
+                  {t.frame.check.ok
+                    ? `The engine checks it: ${t.frame.check.shape}.`
+                    : t.frame.missing.length
+                      ? "Fill in what's missing and the engine will check it."
+                      : `The engine can't use it yet: ${t.frame.check.error}`}
+                </p>
+                <button type="button" className="btn btn-primary" disabled={!t.frame.check.ok && !t.frame.missing.length} onClick={() => onEdit(applyFrame(p, t.frame!))}>
+                  Use this frame
+                </button>
+              </div>
+            )}
+            {t.frameError && !t.frame && <p className="error">The tutor's frame couldn't be used: {t.frameError}</p>}
+            <p className="tutor-a">{t.reply}</p>
+            {t.hidden.length > 0 && (
+              <p className="guard-note">
+                {t.leakedAnswer ? "The answer was hidden because you asked for a hint. " : ""}
+                {t.hidden.length - (t.leakedAnswer ? 1 : 0) > 0 ? "A number the engine didn't calculate was hidden (▢)." : ""}
+              </p>
+            )}
+            <p className="tutor-meta">
+              {t.model} · {t.calculations ? `${t.calculations} engine calculation${t.calculations === 1 ? "" : "s"}` : "no calculations"}
+              {" · "}
+              <button type="button" className="linkish" onClick={() => keep(t)}>Keep as note</button>
+            </p>
+          </li>
+        ))}
+      </ol>
+
+      {(p.notes?.length ?? 0) > 0 && (
+        <div className="notes">
+          <h3>Kept notes</h3>
+          {p.notes!.map((n) => (
+            <div key={n.id} className="note">
+              <p>{n.text}</p>
+              <p className="tutor-meta">
+                tutor · {n.mode} · {n.model} · {new Date(n.at).toLocaleDateString()}{" "}
+                <button type="button" className="linkish" onClick={() => onKeep({ notes: p.notes!.filter((x) => x.id !== n.id) })}>Remove</button>
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

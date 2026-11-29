@@ -5,6 +5,8 @@ import { exportBoard, loadAll, parseImport, remove, save } from "./model/store";
 import { FRAMES, STARTERS, fromFrame, type Frame } from "./model/templates";
 import type { Problem } from "./model/types";
 import { Board } from "./ui/Board";
+import { KeysDialog } from "./ui/KeysDialog";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type AiSettings } from "./tutor/keys";
 
 const WARMUP = fromFrame(FRAMES[0]); // recipe: 300 g for 4 → 450 g for 6
 
@@ -16,6 +18,8 @@ export function App() {
   const [swReady, setSwReady] = useState(false);
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [settings, setSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
+  const [keysOpen, setKeysOpen] = useState(false);
   const undoStack = useRef<Problem[]>([]);
   const redoStack = useRef<Problem[]>([]);
   const inFlight = useRef(new Set<string>());
@@ -31,6 +35,10 @@ export function App() {
       setProblems(list);
       setSelected(list[0]?.id ?? null);
     });
+  }, []);
+
+  useEffect(() => {
+    void loadSettings().then(setSettings);
   }, []);
 
   // Engine status, plus one known calculation before we call it ready.
@@ -205,6 +213,9 @@ export function App() {
         </span>
         <div className="topbar-actions">
           <button type="button" className="btn btn-primary" onClick={() => setPicking(true)}>New problem</button>
+          <button type="button" className="btn" onClick={() => setKeysOpen(true)} title="Your Meta and ElevenLabs keys">
+            Keys{settings.metaKey ? "" : " ·"}
+          </button>
           <button type="button" className="btn" onClick={doExport} disabled={!problems?.length}>Export</button>
           <label className="btn">
             Import
@@ -243,6 +254,9 @@ export function App() {
               onEdit={(change) => update(current.id, (p) => edit(p, change), true)}
               onView={(change) => update(current.id, (p) => ({ ...p, ...change, updatedAt: Date.now() }), false)}
               onSketch={(sketch) => update(current.id, (p) => ({ ...p, sketch, updatedAt: Date.now() }), true)}
+              onKeep={(change) => update(current.id, (p) => ({ ...p, ...change, updatedAt: Date.now() }), true)}
+              settings={settings}
+              onOpenKeys={() => setKeysOpen(true)}
             />
           ) : problems ? (
             <p className="empty">Start with <button type="button" className="linkish" onClick={() => setPicking(true)}>a new problem</button>.</p>
@@ -251,6 +265,16 @@ export function App() {
       </div>
 
       {picking && <FramePicker onPick={addProblem} onClose={() => setPicking(false)} />}
+      {keysOpen && (
+        <KeysDialog
+          settings={settings}
+          onSave={(s) => {
+            setSettings(s);
+            void saveSettings(s);
+          }}
+          onClose={() => setKeysOpen(false)}
+        />
+      )}
     </div>
   );
 }

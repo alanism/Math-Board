@@ -37,6 +37,22 @@ You also need [uv](https://docs.astral.sh/uv/) for the Python package.
 | `apps/web/src/styles/looseleaf` | Vendored [looseleaf](https://github.com/kevintngo/looseleaf) tokens and Kevin Sans (MIT, see its LICENSE). |
 | `scripts/build-py.mjs` | Builds the wheel and copies it, with a pinned self-hosted Pyodide, into `apps/web/public`. |
 
-## Keys
+## Keys and the tutor
 
-Bring your own keys (Meta Muse Spark for typed tutoring, ElevenLabs Eleven Realtime for voice). These are planned and not built yet. The board, the pictures and the math all work without keys.
+Math Board uses your own keys. Open **Keys**, paste a Meta key (and an ElevenLabs key for voice, which is coming next), press **Test**, then **Save**. Keys are kept on this device in IndexedDB and are sent only to `api.meta.ai` and `api.elevenlabs.io`, straight from the browser. Exported boards never contain them.
+
+With a Meta key, the Reasoning card adds **Ask the tutor** (`muse-spark-1.3-contributor` by default):
+
+- **Help me frame this:** the tutor proposes knowns, the unknown and the steps through a `propose_frame` tool. Anything the issue doesn't give is shown as an open unknown. The engine checks the frame before you accept it.
+- **Hint in words** and **Explain the check:** the tutor's teaching follows Lockhart, with plain words first.
+- **Ask:** a free question about this problem.
+
+The tutor must use the `calculate` tool, which runs the local Python engine, for every number. The **number guard** hides (▢) any number in a reply that you didn't give and the engine didn't calculate. In hint mode it also hides the final answer. You choose what to share (issue, knowns and plan, drawing); other problems are never sent. **Keep as note** saves a reply to the board, and Ctrl+Z undoes it.
+
+### Testing without a real key
+
+```sh
+npm run mock:meta   # a local stand-in for Meta's Chat Completions API on :8787
+```
+
+In **Keys → Advanced**, set the API address to `http://localhost:8787/v1`, then use the key `test-key`.
