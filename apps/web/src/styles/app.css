@@ -3,10 +3,10 @@
 
 :root {
   --mb-gap: 16px;
-  /* The desk is a honey-oak table (styles/desk/wood.svg); papers lie on it. The flat colour is
-     the plank average, for anything that needs one value (theme colour, fallbacks). */
-  --ll-desk: #b9875b;
-  --ll-desk-deep: #9c6d45;
+  /* The desk is a strand-bamboo tabletop (styles/desk/wood.svg, after IKEA ANFALLARE); papers lie
+     on it. The flat colour is the surface average, for anything that needs one value. */
+  --ll-desk: #d6a669;
+  --ll-desk-deep: #b98650;
   --mb-desk-wood: url("./desk/wood.svg");
 }
 
@@ -21,9 +21,9 @@ body {
   background-color: var(--ll-desk);
   /* A soft lamp-light falloff over the planks; the light stays put while papers scroll. */
   background-image:
-    radial-gradient(ellipse 130% 110% at 50% 30%, transparent 55%, rgb(var(--ll-shade) / 0.22)),
+    radial-gradient(ellipse 130% 110% at 50% 30%, transparent 60%, rgb(var(--ll-shade) / 0.14)),
     var(--mb-desk-wood);
-  background-size: 100% 100%, 640px 480px;
+  background-size: 100% 100%, 900px 600px;
   background-attachment: fixed, scroll;
 }
 
