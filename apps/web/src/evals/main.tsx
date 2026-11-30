@@ -33,8 +33,11 @@ function Evals() {
     setBusy(true);
     const tick = (d: number, n: number, r: CaseResult) => setProgress(`${kind}: ${d}/${n} · last ${r.id} ${r.pass ? "pass" : "FAIL"}`);
     try {
-      const rec = kind === "text" ? await runText(s, tick) : await runVoice(s, tick);
-      await putSetting(`evals:${kind}`, rec);
+      // evals.html?cases=homework,start runs only those categories (and doesn't replace the full record)
+      const cats = new URLSearchParams(location.search).get("cases")?.split(",").map((c) => c.trim()).filter(Boolean);
+      const only = kind === "text" && cats?.length ? CASES.filter((c) => cats.includes(c.category)).map((c) => c.id) : undefined;
+      const rec = kind === "text" ? await runText(s, tick, only) : await runVoice(s, tick);
+      if (!only) await putSetting(`evals:${kind}`, rec);
       setRuns((r) => ({ ...r, [kind]: rec }));
       setProgress(`${kind}: finished`);
     } finally {

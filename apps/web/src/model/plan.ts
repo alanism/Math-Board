@@ -41,6 +41,7 @@ export function applyResponse(p: Problem, response: EngineResponse): Problem {
 }
 
 export function stateOf(p: Problem): ProblemState {
+  if (!p.steps.length) return { state: "empty" };
   if (p.result && p.result.rev === p.rev) return { state: "verified", data: p.result.data };
   if (p.error && p.error.rev === p.rev) return { state: "error", message: p.error.message, step: p.error.step };
   return { state: "pending" };

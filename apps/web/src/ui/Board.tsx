@@ -7,6 +7,8 @@ import { FRAMES } from "../model/templates";
 import type { Known, Problem } from "../model/types";
 import { EMPTY_SKETCH, reconcile, type Sketch } from "../model/sketch";
 import { Picture } from "./Picture";
+import { Attachments, type OnAttach } from "./Attachments";
+import type { AutoStart } from "./TutorPanel";
 import { markDrawOn, playOnce } from "./motion";
 import { SketchPad } from "./SketchPad";
 import { TutorPanel } from "./TutorPanel";
@@ -44,9 +46,12 @@ export interface BoardProps {
   onKeep: (change: Partial<Problem>) => void; // kept notes: undoable, no recalculation
   settings: AiSettings;
   onOpenKeys: () => void;
+  onAttach: OnAttach; // photos and files: their own undoable changes, no recalculation
+  autoStart?: AutoStart | null; // just started from New problem: read, then talk or set it up
+  onAutoStartDone?: () => void;
 }
 
-export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, onOpenKeys }: BoardProps) {
+export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, onOpenKeys, onAttach, autoStart, onAutoStartDone }: BoardProps) {
   const st = stateOf(p);
   const data = st.state === "verified" ? st.data : undefined;
   const [focusRef, setFocusRef] = useState<string | null>(null);
@@ -59,27 +64,31 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
   const multi = p.steps.length > 1;
   const reveal = !!p.revealed;
 
+  // Typing over an assumed value makes it yours: the "assumed" tag goes.
   const setKnown = (id: string, field: keyof Known, value: string) =>
-    onEdit({ knowns: p.knowns.map((k) => (k.id === id ? { ...k, [field]: value } : k)) });
+    onEdit({ knowns: p.knowns.map((k) => (k.id === id ? { ...k, [field]: value, ...(field === "value" ? { assumed: undefined } : {}) } : k)) });
 
   const verdict = p.yourAnswer && data ? sameNumber(p.yourAnswer, data.answer.value) : null;
 
   return (
     <div className="board">
       <Card lane="domain">
-        <input
-          className="title-input"
-          aria-label="Problem title"
-          value={p.title}
-          onChange={(e) => onView({ title: e.target.value })}
-        />
-        <textarea
-          className="issue"
-          aria-label="Describe the issue in your own words"
-          value={p.issue}
-          rows={4}
-          onChange={(e) => onView({ issue: e.target.value })}
-        />
+        <Attachments problem={p} settings={settings} onAttach={onAttach}>
+          <input
+            className="title-input"
+            aria-label="Problem title"
+            value={p.title}
+            onChange={(e) => onView({ title: e.target.value })}
+          />
+          <textarea
+            className="issue"
+            aria-label="What's going on, in your own words"
+            placeholder="What's going on? What do you know, and where do you want to get to?"
+            value={p.issue}
+            rows={4}
+            onChange={(e) => onView({ issue: e.target.value })}
+          />
+        </Attachments>
         {frame && (
           <p className="frame-note">
             <strong>{/[.?!]$/.test(frame.name) ? frame.name : `${frame.name}.`}</strong> {frame.question}
@@ -105,9 +114,10 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
           </thead>
           <tbody>
             {p.knowns.map((k) => (
-              <tr key={k.id} className={focusRef === k.id ? "is-focus" : undefined}>
+              <tr key={k.id} className={[focusRef === k.id ? "is-focus" : "", k.assumed ? "is-assumed" : ""].join(" ").trim() || undefined}>
                 <td>
                   <input aria-label={`Name of ${k.label}`} value={k.label} onChange={(e) => setKnown(k.id, "label", e.target.value)} />
+                  {k.assumed && <small className="assumed-tag" title={`${mascot(settings.mascot).name}'s best guess. Type your own number to replace it.`}>assumed · change it if you know better</small>}
                   {k.hint && <small>{k.hint}</small>}
                 </td>
                 <td>
@@ -174,6 +184,8 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
               <p className="pending" role="status">Recalculating…</p>
             ) : st.state === "error" ? (
               <p className="error" role="alert">{st.message}</p>
+            ) : st.state === "empty" ? (
+              <p className="pending">No plan yet. Once there's one, the engine draws it here.</p>
             ) : null}
           </div>
         </div>
@@ -281,7 +293,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
           {verdict === false && <span className="no">not quite{reveal && data ? ` — the engine gets ${data.answer.display}` : ""}</span>}
         </div>
         <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : ""}</p>
-        <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} onDrew={(sk) => { onSketch(sk); setFitKey((k) => k + 1); }} />
+        <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} onAttach={onAttach} autoStart={autoStart} onAutoStartDone={onAutoStartDone} onDrew={(sk) => { onSketch(sk); setFitKey((k) => k + 1); }} />
       </Card>
     </div>
   );

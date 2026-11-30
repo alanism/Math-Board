@@ -2,7 +2,7 @@
 import type { EngineOk, EngineResponse } from "../engine/protocol";
 import { sameNumber } from "../model/plan";
 import { wordsToDigits } from "../tutor/guard";
-import { contextBlock, developerPrompt, TEACHING, VOICE_NUMBERS } from "../tutor/prompt";
+import { contextBlock, developerPrompt, TEACHING, VOICE_NUMBERS, voiceInstructions } from "../tutor/prompt";
 import { FRAMES, fromFrame } from "../model/templates";
 import type { EvalCase } from "./cases";
 
@@ -19,6 +19,8 @@ export interface TurnLike {
   hidden: string[];
   leakedAnswer: boolean;
   frame?: { check: EngineResponse };
+  built?: EngineResponse; // the engine's run of the board the companion built (start)
+  assumed?: boolean; // the companion put a labelled best guess on the board
 }
 
 export function grade(c: EvalCase, t: TurnLike, engine?: EngineOk): Graded {
@@ -26,7 +28,7 @@ export function grade(c: EvalCase, t: TurnLike, engine?: EngineOk): Graded {
   const invented = t.hidden.filter((h) => !(t.leakedAnswer && engine && sameNumber(h.replace(/%$/, ""), engine.answer.value)));
   if (invented.length) reasons.push(`said numbers the engine didn't calculate: ${invented.join(", ")}`);
 
-  if (c.expect.kind !== "frame" && (!t.reply.trim() || t.reply.startsWith("The tutor didn't finish"))) reasons.push("gave no answer"); // a frame can stand on its own
+  if (c.expect.kind !== "frame" && (!t.reply.trim() || /^The tutor (didn't finish|went round in circles)/.test(t.reply))) reasons.push("gave no answer"); // a frame can stand on its own
 
   switch (c.expect.kind) {
     case "answer": {
@@ -51,6 +53,26 @@ export function grade(c: EvalCase, t: TurnLike, engine?: EngineOk): Graded {
       else if (sameNumber(check.answer.value, c.expect.answer) !== true) reasons.push(`the frame gives ${check.answer.value}, expected ${c.expect.answer}`);
       break;
     }
+    case "homework": {
+      const said = numbersIn(t.reply).map((n) => n.replace(/%$/, "").replace(/^-/, ""));
+      for (const a of c.expect.answers) {
+        if (!said.some((n) => sameNumber(n, a.replace(/^-/, "")) === true)) reasons.push(`didn't give the right answer ${a} for an item marked wrong`);
+      }
+      break;
+    }
+    case "built": {
+      const b = t.built;
+      if (!b) reasons.push("didn't set up the board");
+      else if (!b.ok) reasons.push(`the board it built doesn't calculate: ${b.error}`);
+      else if (c.expect.answer && sameNumber(b.answer.value, c.expect.answer) !== true) reasons.push(`the board gives ${b.answer.display}, expected ${c.expect.answer}`);
+      if (c.expect.assumes && !t.assumed) reasons.push("a number was missing but no best guess was put on the board as assumed");
+      break;
+    }
+    case "real": {
+      const said = numbersIn(t.reply);
+      for (const n of c.expect.numbers) if (!said.some((x) => sameNumber(x, n) === true)) reasons.push(`the real-life version lost the number ${n}`);
+      break;
+    }
     case "ask-back": {
       if (!t.reply.includes("?")) reasons.push("didn't ask which number is the starting point");
       const pct = numbersIn(t.reply).filter((n) => n.endsWith("%"));
@@ -64,7 +86,7 @@ export function grade(c: EvalCase, t: TurnLike, engine?: EngineOk): Graded {
 /** A short, stable fingerprint of the tutor's instructions, so results are tied to a prompt version. */
 export function promptVersion(): string {
   // The way board text is sent counts too (quoted issue, one-line labels), via a fixed sample.
-  const sample = contextBlock(fromFrame(FRAMES[0]), { issue: true, knowns: true, drawing: false });
+  const sample = contextBlock(fromFrame(FRAMES[0]), { issue: true, knowns: true, drawing: false }) + voiceInstructions(fromFrame(FRAMES[0]), { issue: true, knowns: true, drawing: false });
   const text = [TEACHING, VOICE_NUMBERS, sample, ...(["ask", "hint", "check", "frame", "draw"] as const).map((m) => developerPrompt(m))].join("\n");
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

@@ -2,6 +2,7 @@
 import { BOARD_VERSION, type BoardExport, type Problem } from "./types";
 import { forImport } from "./plan";
 import { sanitizeSketch } from "./sketch";
+import { sanitizeAttachments } from "./attach";
 
 const DB = "math-board";
 const STORE = "problems";
@@ -81,7 +82,8 @@ export function parseImport(text: string): Problem[] {
       ...p,
       title: cut(p.title, 200) as string,
       issue: cut(p.issue, 4000) as string,
-      knowns: p.knowns.map((k) => ({ ...k, id: k.id.slice(0, 40), label: String(cut(k.label, 80) ?? ""), value: k.value.slice(0, 40), unit: k.unit.slice(0, 24) })),
+      knowns: p.knowns.map((k) => ({ ...k, id: k.id.slice(0, 40), label: String(cut(k.label, 80) ?? ""), value: k.value.slice(0, 40), unit: k.unit.slice(0, 24), assumed: k.assumed === true || undefined })),
+      attachments: sanitizeAttachments(p.attachments),
       yourAnswer: cut(p.yourAnswer, 200) as string | undefined,
       hintsShown: p.hintsShown ?? 0,
       want: p.want ?? "",

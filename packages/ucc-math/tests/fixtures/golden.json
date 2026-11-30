@@ -441,5 +441,91 @@
    "display": "33 1/3% (about 33.333%)"
   },
   "shape": "one step"
+ },
+ {
+  "name": "homework: adding fractions 3/4 + 2/3",
+  "request": {
+   "v": 1,
+   "rev": "r1",
+   "knowns": {},
+   "steps": [
+    {
+     "id": "s1",
+     "op": "arithmetic",
+     "label": "adding fractions 3/4 + 2/3",
+     "inputs": {},
+     "params": {
+      "expr": "3/4 + 2/3"
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "display": "17/12 (1 5/12)",
+   "unit": "",
+   "value": "17/12"
+  },
+  "math": [
+   "3/4 + 2/3 = 17/12"
+  ]
+ },
+ {
+  "name": "homework: order of operations 2 + 3 × 4",
+  "request": {
+   "v": 1,
+   "rev": "r1",
+   "knowns": {},
+   "steps": [
+    {
+     "id": "s1",
+     "op": "arithmetic",
+     "label": "order of operations 2 + 3 × 4",
+     "inputs": {},
+     "params": {
+      "expr": "2 + 3 × 4"
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "display": "14",
+   "unit": "",
+   "value": "14"
+  },
+  "math": [
+   "2 + 3 × 4 = 14"
+  ]
+ },
+ {
+  "name": "homework: equation 3x + 5 = 20",
+  "request": {
+   "v": 1,
+   "rev": "r1",
+   "knowns": {},
+   "steps": [
+    {
+     "id": "s1",
+     "op": "solve_linear",
+     "label": "equation 3x + 5 = 20",
+     "inputs": {},
+     "params": {
+      "equation": "3x + 5 = 20"
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "display": "5",
+   "unit": "",
+   "value": "5"
+  },
+  "math": [
+   "3x + 5 = 20",
+   "3x = 15",
+   "x = 15 ÷ 3 = 5"
+  ]
  }
 ]

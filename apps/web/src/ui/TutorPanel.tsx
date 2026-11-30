@@ -1,6 +1,6 @@
 // Ask the tutor (Meta Muse Spark, with the user's own key). Numbers in replies come only from
 // the local engine; anything else is hidden. The user chooses what to share and what to keep.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import type { EngineOk } from "../engine/protocol";
 import { newId } from "../model/templates";
@@ -13,6 +13,7 @@ import type { Share, TutorMode } from "../tutor/prompt";
 import { VoicePanel } from "./VoicePanel";
 import { drawingSvg, snapshotPng, standaloneSvg } from "../tutor/boardview";
 import { UNKNOWN_REF, EMPTY_SKETCH, type Sketch } from "../model/sketch";
+import { readPending, type OnAttach } from "./Attachments";
 
 const history = new Map<string, TutorTurn[]>(); // this session's conversation, per problem
 
@@ -24,12 +25,22 @@ export interface TutorPanelProps {
   onEdit: (change: Partial<Problem>) => void;
   onKeep: (change: Partial<Problem>) => void; // undoable, no recalculation
   onDrew: (sketch: Sketch) => void; // the tutor's drawing, as one undoable change
+  onAttach: OnAttach;
+  autoStart?: AutoStart | null; // a problem just started by talking or typing: run it once
+  onAutoStartDone?: () => void;
 }
 
-export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onKeep, onDrew }: TutorPanelProps) {
-  const [share, setShare] = useState<Share>({ issue: true, knowns: true, drawing: false });
+/** How a problem started from New problem gets going: read the photos, then the tutor or a call. */
+export interface AutoStart {
+  mode: TutorMode; // "start" or "homework"
+  voice: boolean;
+}
+
+export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onKeep, onDrew, onAttach, autoStart, onAutoStartDone }: TutorPanelProps) {
+  const [share, setShare] = useState<Share>({ issue: true, knowns: true, drawing: false, files: true });
+  const [voiceNow, setVoiceNow] = useState(false); // start the call once, after the photos are read
   const [question, setQuestion] = useState("");
-  const [busy, setBusy] = useState<TutorMode | null>(null);
+  const [busy, setBusy] = useState<TutorMode | "read" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [turns, setTurns] = useState<TutorTurn[]>(() => history.get(p.id) ?? []);
   // Replies already on screen when the panel opened don't soak in again; only new ones do.
@@ -37,7 +48,31 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
 
   const keepVoice = (text: string, model: string) =>
     onKeep({ notes: [...(p.notes ?? []), { id: newId("n"), text, mode: "voice", model, at: Date.now() }] });
-  const voice = <VoicePanel problem={p} data={data} share={share} settings={settings} onOpenKeys={onOpenKeys} onKeepLine={keepVoice} />;
+  const voice = <VoicePanel problem={p} data={data} share={share} settings={settings} onOpenKeys={onOpenKeys} onKeepLine={keepVoice} onEdit={onEdit} autoStart={voiceNow} />;
+
+  // Started from New problem: read the photos, then start the call or the tutor, once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoStart || started.current) return;
+    started.current = true;
+    onAutoStartDone?.();
+    void (async () => {
+      let ready = p;
+      if (settings.metaKey && (p.attachments ?? []).some((a) => a.kind === "image" && !a.reading)) {
+        setBusy("read");
+        try {
+          const read = await readPending(p.attachments ?? [], settings, onAttach);
+          ready = { ...p, attachments: (p.attachments ?? []).map((a) => (read[a.id] ? { ...a, reading: read[a.id] } : a)) };
+        } catch {
+          setError(`${mascotOf(settings.mascot).name} couldn't read the photos just now; you can open them and press Read again.`);
+        }
+        setBusy(null);
+      }
+      if (autoStart.voice && settings.elevenKey) setVoiceNow(true);
+      else if (settings.metaKey) void ask(autoStart.mode, ready);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
 
   if (!settings.metaKey) {
     return (
@@ -51,15 +86,16 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
   }
 
   const m = mascotOf(settings.mascot);
-  const ask = async (mode: TutorMode) => {
+  const ask = async (mode: TutorMode, prob: typeof p = p) => {
+    const p_ = prob;
     setBusy(mode);
     setError(null);
     setActivity("tutor", "working");
     try {
       const sees = share.drawing || mode === "draw";
       const shareNow = sees ? { ...share, drawing: true } : share;
-      const snapshot = sees ? await boardSnapshot(p) : undefined;
-      const turn = await runTurn(p, mode, mode === "ask" ? question : "", shareNow, data, {
+      const snapshot = sees ? await boardSnapshot(p_) : undefined;
+      const turn = await runTurn(p_, mode, mode === "ask" ? question : "", shareNow, data, {
         snapshot,
         chat: (req) => chat(req, { base: settings.metaBase, key: settings.metaKey }),
         evaluate: (req) => engine().evaluate(req),
@@ -67,6 +103,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
         effort: settings.effort,
         mascot: m,
       });
+      if (turn.edit) onEdit(turn.edit.change); // the companion's changes to the cards: one undo
       if (turn.drawing && turn.drawn.length) onDrew(turn.drawing);
       const next = [...turns, turn].slice(-20);
       history.set(p.id, next);
@@ -90,16 +127,28 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
         <strong>Ask {m.name}</strong>
         <span className="tutor-share" role="group" aria-label="What to share with the tutor">
           share:
-          {(["issue", "knowns", "drawing"] as const).map((k) => (
+          {(["issue", "knowns", "drawing", ...((p.attachments?.length ?? 0) > 0 ? (["files"] as const) : [])] as const).map((k) => (
             <label key={k} className="chip-toggle">
-              <input type="checkbox" checked={share[k]} onChange={(e) => setShare((s) => ({ ...s, [k]: e.target.checked }))} />
-              {k === "knowns" ? "knowns & plan" : k}
+              <input type="checkbox" checked={share[k] !== false} onChange={(e) => setShare((s) => ({ ...s, [k]: e.target.checked }))} />
+              {k === "knowns" ? "knowns & plan" : k === "files" ? "photos & files" : k}
             </label>
           ))}
         </span>
       </div>
       <div className="actions">
-        <button type="button" className="btn" disabled={!!busy} onClick={() => ask("frame")}>{busy === "frame" ? "Thinking…" : "Help me frame this"}</button>
+        {p.steps.length === 0 ? (
+          <button type="button" className="btn btn-primary" disabled={!!busy || (!p.issue.trim() && !(p.attachments?.length ?? 0))} onClick={() => ask("start")}>
+            {busy === "start" ? "Setting it up…" : "Set it up for me"}
+          </button>
+        ) : (
+          <button type="button" className="btn" disabled={!!busy} onClick={() => ask("frame")}>{busy === "frame" ? "Thinking…" : "Help me frame this"}</button>
+        )}
+        {(p.attachments?.length ?? 0) > 0 && (
+          <button type="button" className="btn" disabled={!!busy} onClick={() => ask("homework")}>{busy === "homework" ? "Reading the work…" : "Help with homework"}</button>
+        )}
+        {(p.steps.length > 0 || (p.attachments?.length ?? 0) > 0) && (
+          <button type="button" className="btn" disabled={!!busy} onClick={() => ask("real")}>{busy === "real" ? "Thinking…" : "Make it real"}</button>
+        )}
         <button type="button" className="btn" disabled={!!busy} onClick={() => ask("hint")}>{busy === "hint" ? "Thinking…" : "Hint in words"}</button>
         <button type="button" className="btn" disabled={!!busy || !data} onClick={() => ask("check")}>{busy === "check" ? "Thinking…" : "Explain the check"}</button>
         <button type="button" className="btn" disabled={!!busy} onClick={() => ask("draw")}>{busy === "draw" ? "Drawing…" : "Draw it for me"}</button>
@@ -114,6 +163,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
         <input aria-label="Ask about this problem" placeholder="Ask about this problem…" value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={1000} />
         <button type="submit" className="btn" disabled={!!busy || !question.trim()}>{busy === "ask" ? "…" : "Ask"}</button>
       </form>
+      {busy === "read" && <p className="attach-busy" role="status">{m.name} is reading your photos…</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {voice}
 
@@ -154,6 +204,12 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
             )}
             {t.frameError && !t.frame && <p className="error">The tutor's frame couldn't be used: {t.frameError}</p>}
             <p className="tutor-a">{t.reply}</p>
+            {t.edit && (
+              <p className="tutor-drew">
+                {m.name} changed the board: {t.edit.summary.join("; ")}. Ctrl+Z undoes it.
+                {t.edit.errors.length > 0 && <span className="guard-note"> Some changes couldn't be made: {t.edit.errors.slice(0, 3).join("; ")}.</span>}
+              </p>
+            )}
             {t.drawn.length > 0 && <p className="tutor-drew">{m.name} drew {t.drawn.length} thing{t.drawn.length === 1 ? "" : "s"} on your board in green. Ctrl+Z removes them.</p>}
             {t.hidden.length > 0 && (
               <p className="guard-note">

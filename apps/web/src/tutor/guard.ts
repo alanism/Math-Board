@@ -10,7 +10,7 @@ export interface GuardResult {
   leakedAnswer: boolean;
 }
 
-function numbersIn(text: string): string[] {
+export function numbersIn(text: string): string[] {
   return [...text.matchAll(NUMBER)].map((m) => m[0]);
 }
 
@@ -45,18 +45,28 @@ function guardDigits(reply: string, allowed: string[], forbiddenAnswer: string |
   const small = (n: string) => /^\d+$/.test(n) && Number(n) <= smallMax;
   const hidden: string[] = [];
   let leakedAnswer = false;
-  const text = reply.replace(NUMBER, (raw) => {
+  const text = reply.replace(NUMBER, (raw, offset: number, whole: string) => {
+    // "4) Real-life twin:" or "2. Next": a list marker at the start of a line isn't a claim
+    if (/^\d{1,2}$/.test(raw) && /(^|\n)[ \t]*$/.test(whole.slice(0, offset)) && /^[.)][ \t]/.test(whole.slice(offset + raw.length))) return raw;
     const n = clean(raw).replace(/^\$/, "");
     if (forbiddenAnswer && sameNumber(n, forbiddenAnswer) === true) {
       leakedAnswer = true;
       hidden.push(raw);
       return "▢";
     }
-    if (small(n) || allowed.some((a) => sameNumber(n, a) === true)) return raw;
+    // everyday constants are facts, not results: "percent means out of 100", "60 minutes"
+    if (small(n) || allowed.some((a) => sameNumber(n, a) === true) || CONSTANTS.includes(n)) return raw;
     hidden.push(raw);
     return "▢";
   });
   return { text, hidden, leakedAnswer };
+}
+
+/** Every number a calculate request feeds the engine: the knowns' values and the numbers written
+ *  inside an expression or equation. All of them must be grounded for the result to count. */
+export function requestNumbers(req: { knowns: Record<string, { value: string }>; steps: { params?: Record<string, string> }[] }): string[] {
+  const inText = req.steps.flatMap((st) => [st.params?.expr ?? "", st.params?.equation ?? ""]).flatMap(numbersIn);
+  return [...Object.values(req.knowns).map((k) => k.value), ...inText];
 }
 
 /** Everyday constants a calculation may use without the user saying them. */
@@ -107,7 +117,9 @@ export function wordsToDigits(text: string): string {
   const pre = text.replace(/\bpoint((?:[\s-]+(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b)+)/gi, (_, ds: string) =>
     "point " + ds.trim().split(/[\s-]+/).map((w) => DIGIT_WORDS[w.toLowerCase()]).join(""),
   );
-  let out = pre.replace(RUN, (run) => {
+  let out = pre.replace(RUN, (run, offset: number, whole: string) => {
+    // "high-five", "five-star", "one-on-one": a number word glued to an ordinary word isn't a number
+    if (/[A-Za-z]-$/.test(whole.slice(0, offset)) || /^-[A-Za-z]/.test(whole.slice(offset + run.length))) return run;
     const n = parseRun(run);
     return n === null ? run : String(n);
   });

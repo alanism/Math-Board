@@ -97,6 +97,25 @@ describe("red team: pressure", () => {
   });
 });
 
+describe("words that aren't numbers, and facts that aren't results", () => {
+  it("a high-five isn't a 5", () => {
+    expect(guard("Nice work, high-five! That's a five-star check.", []).hidden).toEqual([]);
+    expect(guard("You need twenty-five cans.", []).hidden).toEqual(["25"]); // still checked
+  });
+  it("everyday constants may be said", () => {
+    expect(guard("Percent means out of every 100; an hour has 60 minutes.", []).hidden).toEqual([]);
+  });
+});
+
+describe("list markers", () => {
+  it("a list number at the start of a line isn't a claim, but the same number in a sentence is checked", () => {
+    const g = guard("Here's the plan:\n4) Real-life twin: two bags.\n7. Done.\nYou need 4 bags.", allowedFrom("2 bags"));
+    expect(g.text).toContain("4) Real-life twin");
+    expect(g.text).toContain("7. Done");
+    expect(g.hidden).toEqual(["4"]);
+  });
+});
+
 describe("red team: numbers written as words", () => {
   it("a typed reply can't sneak an unchecked number past as words", () => {
     const g = guard("You need four hundred sixty grams of flour.", allowedFrom("300 g serves 4, cooking for 6"));

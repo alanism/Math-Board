@@ -8,6 +8,17 @@ export interface Known {
   value: string;
   unit: string;
   hint?: string; // what this number means in the problem, e.g. "where it started"
+  assumed?: boolean; // a best guess the companion made, not a number the user gave: change it if you know better
+}
+
+/** A photo, a PDF page or a text file the user added to a problem. */
+export interface Attachment {
+  id: string;
+  kind: "image" | "text";
+  name: string; // "worksheet.pdf, page 2", "IMG_2041.jpg"
+  data: string; // image: a JPEG/PNG data URL, at most 1600 px a side; text: the text itself
+  reading?: string; // what the companion read in it; the user can correct this
+  addedAt: number;
 }
 
 export interface PlanStep {
@@ -34,6 +45,7 @@ export interface Problem {
   revealed?: boolean; // user asked to check: show results on the picture and the working
   sketch?: Sketch; // the user's own drawing
   notes?: TutorNote[]; // tutor replies the user chose to keep
+  attachments?: Attachment[]; // photos and files: a worksheet, a quote, a receipt, a graded quiz
   hintsShown: number;
   createdAt: number;
   updatedAt: number;
@@ -48,6 +60,7 @@ export interface TutorNote {
 }
 
 export type ProblemState =
+  | { state: "empty" } // no plan yet: just started by talking or typing
   | { state: "verified"; data: EngineOk }
   | { state: "pending" }
   | { state: "error"; message: string; step?: string };

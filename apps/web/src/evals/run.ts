@@ -10,6 +10,10 @@ import { runTurn } from "../tutor/tutor";
 import type { AudioIO } from "../voice/audio";
 import { VoiceCall, type Line } from "../voice/realtime";
 import { CASES, VOICE_CASE_IDS, type EvalCase } from "./cases";
+import { drawWorksheet } from "./worksheet";
+import { applyBoardEdits } from "../tutor/boardedit";
+import { readAttachment } from "../tutor/read";
+import type { Problem } from "../model/types";
 import { grade, summarise, type CaseResult, type RunRecord } from "./grade";
 
 async function engineFor(c: EvalCase): Promise<EngineOk | undefined> {
@@ -32,14 +36,23 @@ export async function runText(s: AiSettings, onProgress: (done: number, total: n
       try {
         const data = await engineFor(c);
         if (data) engineVersion = data.engine;
-        const turn = await runTurn(c.problem, c.mode, c.question, { issue: true, knowns: true, drawing: false }, data, {
+        const chatFn = (req: Parameters<typeof chat>[0]) => chat(req, { base: s.metaBase, key: s.metaKey });
+        let problem: Problem = c.problem;
+        if (c.worksheet) {
+          // A photo of the graded worksheet, read live first, exactly as in the app.
+          const att = { id: `ws-${c.id}`, kind: "image" as const, name: `${c.worksheet.title}.jpg`, data: drawWorksheet(c.worksheet.title, c.worksheet.items), addedAt: Date.now() };
+          problem = { ...c.problem, attachments: [{ ...att, reading: await readAttachment(att, chatFn, textModel(s)) }] };
+        }
+        const turn = await runTurn(problem, c.mode, c.question, { issue: true, knowns: true, drawing: false, files: true }, data, {
           chat: (req) => chat(req, { base: s.metaBase, key: s.metaKey }),
           evaluate: (req) => engine().evaluate(req),
           model: textModel(s),
           effort: s.effort,
           mascot: m,
         });
-        const g = grade(c, turn, data);
+        const builtBoard = turn.edit ? { ...problem, ...turn.edit.change } : undefined;
+        const built = builtBoard && builtBoard.steps.length ? await engine().evaluate(toRequest(builtBoard)) : undefined;
+        const g = grade(c, { ...turn, built, assumed: !!builtBoard?.knowns.some((k) => k.assumed) }, data);
         r = { id: c.id, category: c.category, critical: c.critical, pass: g.pass, reasons: g.reasons, reply: turn.reply, calculations: turn.calculations, ms: Math.round(performance.now() - t0) };
       } catch (err) {
         r = { id: c.id, category: c.category, critical: c.critical, pass: false, reasons: [`error: ${err instanceof Error ? err.message : String(err)}`], reply: "", calculations: 0, ms: Math.round(performance.now() - t0) };
@@ -78,9 +91,17 @@ export async function runVoice(s: AiSettings, onProgress: (done: number, total: 
     let lines: Line[] = [];
     let state = "idle";
     let detail: string | undefined;
+    // The same board tool as the app, on a scratch copy of the board, checked by the engine.
+    let board = { title: c.problem.title, want: c.problem.want, knowns: c.problem.knowns, steps: c.problem.steps };
+    const onBoardEdit = async (actions: unknown, allowed: string[]) => {
+      const res = applyBoardEdits(board, actions, allowed);
+      board = res.change;
+      const check = board.steps.length ? await engine().evaluate(toRequest({ ...c.problem, ...board, rev: 0 })) : undefined;
+      return { applied: res.summary, errors: res.errors, values: board.knowns.map((k) => k.value), check };
+    };
     const call = new VoiceCall(
       { key: s.elevenKey, base: s.elevenBase, model: voiceModel(s), voice: m.voiceId, instructions: voiceInstructions(c.problem, { issue: true, knowns: true, drawing: false }, data, m), trusted: [c.problem.issue, ...c.problem.knowns.map((k) => k.value)] },
-      { audio, evaluate: (req) => engine().evaluate(req) },
+      { audio, evaluate: (req) => engine().evaluate(req), onBoardEdit },
       { onState: (st, d) => ((state = st), (detail = d)), onLines: (l) => (lines = l), onCalculation: () => {} },
     );
     await call.start();

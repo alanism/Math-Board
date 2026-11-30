@@ -19,6 +19,7 @@ from typing import Callable
 from .numbers import approx_text, exact_text, friendly, part_words, times_words
 from .quantity import Quantity, QuantityError, show
 from .units import NONE, Unit, by_symbol, parse_unit, side_of, square_of
+from . import expressions as _expr
 
 
 class OperationError(ValueError):
@@ -305,6 +306,42 @@ def convert(quantity: Quantity, to: str = "", **_: object) -> Outcome:
     )
 
 
+@dataclass(frozen=True)
+class FractionResult(Quantity):
+    """A homework answer written as a fraction (17/12, and 1 5/12 alongside), not a decimal."""
+
+    def text(self) -> str:
+        v = self.value
+        if v.denominator == 1:
+            return str(v.numerator)
+        out = _expr.f(v)
+        return f"{out} ({_expr.mixed(v)})" if abs(v) > 1 else out
+
+
+def arithmetic(expr: str = "", **_: object) -> Outcome:
+    try:
+        value, say, math, as_fractions = _expr.arithmetic(expr)
+    except _expr.ExpressionError as err:
+        raise OperationError(str(err)) from None
+    result = FractionResult(value, NONE) if as_fractions else Quantity(value, NONE)
+    return Outcome(
+        result,
+        say=say,
+        math=math,
+        kind="arithmetic",
+        picture={"type": "arithmetic", "expr": expr, "lines": [line for line in say if "=" in line], "value": _x(value)},
+    )
+
+
+def solve_linear(equation: str = "", **_: object) -> Outcome:
+    try:
+        var, value, say, math, picture, as_fractions = _expr.solve_linear(equation)
+    except _expr.ExpressionError as err:
+        raise OperationError(str(err)) from None
+    result = FractionResult(value, NONE) if as_fractions else Quantity(value, NONE)
+    return Outcome(result, say=say, math=math, kind=f"solving for {var}", picture=picture)
+
+
 OPERATIONS: dict[str, tuple[Callable[..., Outcome], tuple[str, ...], tuple[str, ...]]] = {
     # name: (function, required roles, optional text params)
     "scale": (scale, ("amount", "from_count", "to_count"), ()),
@@ -318,4 +355,7 @@ OPERATIONS: dict[str, tuple[Callable[..., Outcome], tuple[str, ...], tuple[str, 
     "share": (share, ("total", "by"), ()),
     "round_up_packs": (round_up_packs, ("need", "per_pack"), ("pack",)),
     "convert": (convert, ("quantity",), ("to",)),
+    # homework: worked from text, no knowns needed
+    "arithmetic": (arithmetic, (), ("expr",)),
+    "solve_linear": (solve_linear, (), ("equation",)),
 }

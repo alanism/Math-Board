@@ -138,7 +138,8 @@ def _evaluate(data: object, rev: object) -> dict:
                     used.append({"role": role, "ref": src, "label": lab, **q.as_json()})
             for name in text_params:
                 if name in params:
-                    if not isinstance(params[name], str) or len(params[name]) > 24:
+                    limit = 160 if name in ("expr", "equation") else 24
+                    if not isinstance(params[name], str) or len(params[name]) > limit:
                         raise RequestError(f"Step {sid}: {name} must be short text.")
                     kwargs[name] = params[name]
             outcome = fn(**kwargs)

@@ -19,6 +19,8 @@ export const OPS: Record<OpName, string> = {
   share: "share(total, by): per one, or how many times one fits in the other",
   round_up_packs: "round_up_packs(need, per_pack; pack = noun like 'cans'): whole packs to buy",
   convert: "convert(quantity; to = unit)",
+  arithmetic: "arithmetic(; expr = the exercise exactly as written, e.g. '3/4 + 2/3', '2 + 3 × 4', '15% of 80'): exact value with school working",
+  solve_linear: "solve_linear(; equation = one-unknown equation as written, e.g. '3x + 5 = 20'): the unknown's value, balanced step by step",
 };
 
 export const ROLES: Record<OpName, string[]> = {
@@ -33,6 +35,8 @@ export const ROLES: Record<OpName, string[]> = {
   share: ["total", "by"],
   round_up_packs: ["need", "per_pack"],
   convert: ["quantity"],
+  arithmetic: [],
+  solve_linear: [],
 };
 
 const OP_NAMES = Object.keys(OPS);
@@ -67,6 +71,8 @@ const step = {
     },
     pack: { type: "string", description: "round_up_packs only: what a pack is called, e.g. 'cans'" },
     to: { type: "string", description: "convert only: the unit to convert to" },
+    expr: { type: "string", description: "arithmetic only: the expression exactly as on the page" },
+    equation: { type: "string", description: "solve_linear only: the equation exactly as on the page" },
   },
   required: ["id", "op", "label", "inputs"],
 };
@@ -84,7 +90,7 @@ export const CALCULATE: ToolDef = {
     parameters: {
       type: "object",
       properties: {
-        knowns: { type: "array", items: known, minItems: 1, maxItems: 32 },
+        knowns: { type: "array", items: known, maxItems: 32, description: "every number you use; empty for arithmetic and solve_linear, whose numbers are in expr or equation" },
         steps: { type: "array", items: step, minItems: 1, maxItems: 12 },
       },
       required: ["knowns", "steps"],
@@ -155,8 +161,12 @@ export function normalizeSteps(raw: unknown): PlanStep[] {
     const params: Record<string, string> = {};
     const pack = s(o.pack, 24) || s(paramsRaw.pack, 24);
     const to = s(o.to, 24) || s(paramsRaw.to, 24);
+    const expr = s(o.expr, 160) || s(paramsRaw.expr, 160);
+    const equation = s(o.equation, 160) || s(paramsRaw.equation, 160);
     if (op === "round_up_packs" && pack) params.pack = pack;
     if (op === "convert" && to) params.to = to;
+    if (op === "arithmetic" && expr) params.expr = expr;
+    if (op === "solve_linear" && equation) params.equation = equation;
     return { id: s(o.id, 40), op, label: s(o.label, 80) || s(o.id, 40), inputs, params: Object.keys(params).length ? params : undefined };
   });
 }

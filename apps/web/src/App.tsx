@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { engine, type EngineStatus } from "./engine/client";
 import { applyResponse, edit, revKey, stateOf, toRequest } from "./model/plan";
 import { exportBoard, loadAll, parseImport, remove, save } from "./model/store";
-import { FRAMES, STARTERS, fromFrame, type Frame } from "./model/templates";
+import { FRAMES, STARTERS, fromFrame, newId, type Frame } from "./model/templates";
 import type { Problem } from "./model/types";
 import { Board } from "./ui/Board";
 import { KeysDialog } from "./ui/KeysDialog";
@@ -11,6 +11,8 @@ import { InstallDialog } from "./ui/InstallDialog";
 import { DeskButton, DeskPicker } from "./ui/DeskPicker";
 import { MoreMenu } from "./ui/MoreMenu";
 import { IpadDialog, useLauncher } from "./ui/IpadDialog";
+import { StartDialog, type StartRequest } from "./ui/StartDialog";
+import type { AutoStart } from "./ui/TutorPanel";
 import { applyDesk } from "./model/desk";
 import { applyUpdate, hasUpdate, isInstalled, onPwaChange } from "./pwa";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type AiSettings } from "./tutor/keys";
@@ -23,7 +25,9 @@ export function App() {
   const [status, setStatus] = useState<EngineStatus>({ state: "loading" });
   const [engineChecked, setEngineChecked] = useState(false);
   const [swReady, setSwReady] = useState(false);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(false); // New problem: talk, type, attach
+  const [pickingShape, setPickingShape] = useState(false); // or a common shape
+  const [autoStart, setAutoStart] = useState<(AutoStart & { id: string }) | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [settings, setSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
   const [keysOpen, setKeysOpen] = useState(false);
@@ -182,6 +186,29 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [restore]);
 
+  /** A problem started by talking, typing or showing: no plan yet; the companion sets it up. */
+  const startProblem = (r: StartRequest) => {
+    const base = fromFrame(FRAMES[0]);
+    const words = r.text.replace(/\s+/g, " ").split(/(?<=[.?!])\s/)[0].split(" ").slice(0, 7).join(" ").replace(/[.?!,;:]+$/, "");
+    const p: Problem = {
+      ...base,
+      id: newId(),
+      title: words || (r.homework ? "Homework" : r.attachments.length ? "From a photo" : "New problem"),
+      kindId: r.homework ? "talk-homework" : "talk", // not a starter id: no starter note on the issue card
+      issue: r.text,
+      knowns: [],
+      want: "",
+      steps: [],
+      sketch: undefined,
+      attachments: r.attachments.length ? r.attachments : undefined,
+    };
+    void save(p);
+    setProblems((list) => [...(list ?? []), p]);
+    setSelected(p.id);
+    setFresh(p.id);
+    if (settings.metaKey || (r.voice && settings.elevenKey)) setAutoStart({ id: p.id, mode: r.homework ? "homework" : "start", voice: r.voice });
+  };
+
   const addProblem = (frame: Frame) => {
     const p = fromFrame(frame);
     void save(p);
@@ -189,6 +216,7 @@ export function App() {
     setSelected(p.id);
     setFresh(p.id);
     setPicking(false);
+    setPickingShape(false);
   };
 
   const deleteProblem = (id: string) => {
@@ -303,7 +331,11 @@ export function App() {
               <div key={p.id} className={`problem-item${p.id === selected ? " is-selected" : ""}${p.id === fresh ? " is-fresh" : ""}`}>
                 <button type="button" onClick={() => setSelected(p.id)} aria-current={p.id === selected}>
                   <span className="problem-title">{p.title || "Untitled"}</span>
-                  <span className="problem-meta">{p.steps.length > 1 ? `${p.steps.length} steps` : "one step"} · {s === "verified" ? "checked" : s === "pending" ? "working…" : "needs a fix"}</span>
+                  <span className="problem-meta">
+                    {s === "empty"
+                      ? `just started${p.attachments?.length ? ` · ${p.attachments.length} attached` : ""}`
+                      : `${p.steps.length > 1 ? `${p.steps.length} steps` : "one step"} · ${s === "verified" ? "checked" : s === "pending" ? "working…" : "needs a fix"}`}
+                  </span>
                 </button>
                 <button type="button" className="delete" aria-label={`Delete ${p.title}`} onClick={() => deleteProblem(p.id)}>×</button>
               </div>
@@ -320,6 +352,9 @@ export function App() {
               onView={(change) => update(current.id, (p) => ({ ...p, ...change, updatedAt: Date.now() }), false)}
               onSketch={(sketch) => update(current.id, (p) => ({ ...p, sketch, updatedAt: Date.now() }), true)}
               onKeep={(change) => update(current.id, (p) => ({ ...p, ...change, updatedAt: Date.now() }), true)}
+              autoStart={autoStart?.id === current.id ? autoStart : null}
+              onAutoStartDone={() => setAutoStart(null)}
+              onAttach={(fn, undoable) => update(current.id, (p) => ({ ...p, attachments: fn(p.attachments ?? []), updatedAt: Date.now() }), undoable)}
               settings={settings}
               onOpenKeys={() => setKeysOpen(true)}
             />
@@ -329,7 +364,8 @@ export function App() {
         </main>
       </div>
 
-      {picking && <FramePicker onPick={addProblem} onClose={() => setPicking(false)} />}
+      {picking && <StartDialog settings={settings} onStart={startProblem} onShapes={() => setPickingShape(true)} onClose={() => setPicking(false)} />}
+      {pickingShape && <FramePicker onPick={addProblem} onClose={() => setPickingShape(false)} />}
       {installOpen && <InstallDialog onClose={() => setInstallOpen(false)} />}
       {ipadOpen && launcher && <IpadDialog info={launcher} onClose={() => setIpadOpen(false)} />}
       {pickingDesk && <DeskPicker current={settings.desk} onPick={(desk) => changeSettings({ desk })} onClose={() => setPickingDesk(false)} />}

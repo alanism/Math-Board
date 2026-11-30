@@ -260,6 +260,36 @@ export function Picture({ data, reveal, title }: { data: PictureData; reveal: bo
           <Text x={PAD} y={36} size={18}>{(data.from as Q).display} = {show(data.to as Q)}</Text>
         </Frame>
       );
+    case "balance": {
+      // The equation as a balance beam: both sides weigh the same, so whatever is done to one
+      // side must be done to the other. The unknown's value shows once checked.
+      const cx = W / 2;
+      return (
+        <Frame h={150} title={title}>
+          <path d={`M${cx - 30} 136 L${cx} 96 L${cx + 30} 136 Z`} fill="var(--ll-sticky-yellow)" stroke={INK} strokeWidth={1.4} />
+          <line x1={PAD + 20} y1={92} x2={W - PAD - 20} y2={92} stroke={INK} strokeWidth={2.2} />
+          <line x1={PAD + 70} y1={92} x2={PAD + 70} y2={62} stroke={SOFT} strokeWidth={1.2} />
+          <line x1={W - PAD - 70} y1={92} x2={W - PAD - 70} y2={62} stroke={SOFT} strokeWidth={1.2} />
+          <rect x={PAD + 10} y={34} width={120} height={28} rx={3} fill={BLUE} stroke={INK} strokeWidth={1.3} />
+          <rect x={W - PAD - 130} y={34} width={120} height={28} rx={3} fill={GREEN} stroke={INK} strokeWidth={1.3} />
+          <Text x={PAD + 70} y={53} anchor="middle" size={14}>{String(data.left)}</Text>
+          <Text x={W - PAD - 70} y={53} anchor="middle" size={14}>{String(data.right)}</Text>
+          <Text x={cx} y={26} anchor="middle" size={15}>{reveal ? `${String(data.var)} = ${String(data.value)}` : `${String(data.var)} = ?`}</Text>
+        </Frame>
+      );
+    }
+    case "arithmetic": {
+      const lines = (data.lines as string[]).slice(0, 6);
+      return (
+        <Frame h={34 + lines.length * 24 + 26} title={title}>
+          <Text x={PAD} y={26} size={16}>{String(data.expr)}</Text>
+          {lines.map((l, i) => (
+            <Text key={i} x={PAD + 14} y={52 + i * 24} size={13} fill={SOFT}>{reveal || i < lines.length - 1 ? l : l.replace(/=[^=]*$/, "= ?")}</Text>
+          ))}
+          <Text x={PAD} y={52 + lines.length * 24 + 2} size={16}>= {reveal ? String(data.value) : "?"}</Text>
+        </Frame>
+      );
+    }
     default:
       return null;
   }

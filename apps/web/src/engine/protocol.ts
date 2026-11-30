@@ -11,7 +11,9 @@ export type OpName =
   | "times"
   | "share"
   | "round_up_packs"
-  | "convert";
+  | "convert"
+  | "arithmetic"
+  | "solve_linear";
 
 export interface QuantityIn {
   value: string;
