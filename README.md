@@ -15,7 +15,30 @@ The teaching lineage is Paul Lockhart and the Greeks (Euclid, Pythagoras, Plato)
 
 Every number comes from `ucc-math`, an exact Python engine (`fractions.Fraction`, no floats) that runs in the browser through Pyodide. It works offline after the first visit, and nothing leaves the device.
 
-## Run it
+## Use it: the Math Board launcher
+
+The launcher is one program that runs Math Board from your computer, for that computer and for an iPad on the same Wi-Fi. People who use it need nothing else installed.
+
+- **Mac:** double-click `Math Board.command`. The first time, macOS may say it can't check the app: right-click it, choose **Open**, then **Open** again. Close the window to stop.
+- **Omarchy / Linux:** run `./install-linux.sh` once, then start **Math Board** from the app launcher.
+- It opens `http://localhost:4747/` in your browser; press **Install** in Math Board to keep it as an app. A second start just opens the browser.
+- **iPad:** with the launcher running, choose **More → Use on iPad** and scan the code with the iPad camera. A one-time setup (download a profile, install it, trust it, Add to Home Screen), then Math Board runs on the iPad by itself, offline, even with the computer off. Each device keeps its own problems; Export and Import move them across.
+
+How it works:
+
+| Address | Who | What |
+|---|---|---|
+| `http://localhost:4747/` | this computer | Math Board (localhost is already a secure address for the browser) |
+| `http://<computer>.local:4747/` | the Wi-Fi | only the iPad setup page and profile, never the app |
+| `https://<computer>.local:4748/` | the iPad | Math Board, once the iPad trusts this computer |
+
+- The ports never change: an iPad keeps its problems under the exact address it installed from.
+- On first start the launcher creates a certificate authority for this computer (`~/Library/Application Support/Math Board` on a Mac, `~/.local/share/math-board` on Linux; the key is readable by you only). It is **name-constrained**: it can only vouch for `.local` names, `localhost` and private home-network addresses, so even a leaked key could not impersonate a real website to the iPad. A fresh server certificate (397 days, Apple's limit) is made at every start, so a new Wi-Fi address is always covered.
+- Build it with `npm run launcher` (this computer's platform) or `npm run launcher:all` (macOS Apple silicon and Intel, Linux x64 and arm64); output in `release/`. It needs [Deno](https://deno.com) 2.9 to build, nothing to run. Each binary is about 125 MB: Deno's runtime plus the 17 MB app with its Python engine.
+- `npm run launcher:dev` runs it from source; `npm run test:launcher` tests the certificates, the iPad profile and page, and what each address serves.
+
+## Develop
+
 
 ```sh
 npm install
@@ -58,6 +81,8 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 | `apps/web/src/ui` | The four cards and the pictures. |
 | `apps/web/src/styles/looseleaf` | Vendored [looseleaf](https://github.com/kevintngo/looseleaf) tokens and Kevin Sans (MIT, see its LICENSE). |
 | `scripts/build-py.mjs` | Builds the wheel and copies it, with a pinned self-hosted Pyodide, into `apps/web/public`. |
+| `apps/launcher` | The Math Board launcher (Deno): the name-constrained certificate authority (`certs.ts`), the iPad page and profile (`setup.ts`), the server (`main.ts`), and the Mac and Linux start files (`start/`). |
+| `scripts/build-launcher.mjs` | Compiles the launcher, with the built app inside, into `release/`. |
 
 ## Keys and the tutor
 

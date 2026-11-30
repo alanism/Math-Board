@@ -1364,3 +1364,37 @@ body {
 .mascot-avatar.is-listening img {
   animation: mb-boil calc(0.5s * var(--ll-motion)) step-end infinite;
 }
+
+/* ---- use on iPad (only when the launcher serves the app) ------------------ */
+.ipad-split {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin: 14px 0;
+}
+@media (max-width: 600px) {
+  .ipad-split {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+.ipad-qr {
+  display: block;
+  width: 220px;
+  height: 220px;
+  background: #fff;
+  box-shadow: var(--ll-shadow-slip);
+}
+.ipad-steps {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.ipad-steps li {
+  margin: 0 0 10px;
+}
+.ipad-note {
+  font-size: 0.9rem;
+  color: var(--ll-ink-soft);
+  margin: 0 0 14px;
+}

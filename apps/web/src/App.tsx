@@ -10,6 +10,7 @@ import { MascotAvatar, MascotPicker, ModeSwitch } from "./ui/MascotBar";
 import { InstallDialog } from "./ui/InstallDialog";
 import { DeskButton, DeskPicker } from "./ui/DeskPicker";
 import { MoreMenu } from "./ui/MoreMenu";
+import { IpadDialog, useLauncher } from "./ui/IpadDialog";
 import { applyDesk } from "./model/desk";
 import { applyUpdate, hasUpdate, isInstalled, onPwaChange } from "./pwa";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type AiSettings } from "./tutor/keys";
@@ -29,6 +30,8 @@ export function App() {
   const [pickingMascot, setPickingMascot] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const [pickingDesk, setPickingDesk] = useState(false);
+  const [ipadOpen, setIpadOpen] = useState(false);
+  const launcher = useLauncher(); // set when the Math Board launcher serves this app on this computer
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null); // a problem just added: it drops onto the desk
   const [, setPwaTick] = useState(0);
@@ -225,6 +228,11 @@ export function App() {
   const current = problems?.find((p) => p.id === selected) ?? null;
   const extras = (
     <>
+      {launcher && (
+        <button type="button" className="btn" onClick={() => setIpadOpen(true)} title={`Open Math Board on an iPad from ${launcher.computer}`}>
+          Use on iPad
+        </button>
+      )}
       <DeskButton current={settings.desk} onOpen={() => setPickingDesk(true)} />
       {!isInstalled() && (
         <button type="button" className="btn" onClick={() => setInstallOpen(true)}>Install</button>
@@ -323,6 +331,7 @@ export function App() {
 
       {picking && <FramePicker onPick={addProblem} onClose={() => setPicking(false)} />}
       {installOpen && <InstallDialog onClose={() => setInstallOpen(false)} />}
+      {ipadOpen && launcher && <IpadDialog info={launcher} onClose={() => setIpadOpen(false)} />}
       {pickingDesk && <DeskPicker current={settings.desk} onPick={(desk) => changeSettings({ desk })} onClose={() => setPickingDesk(false)} />}
       {pickingMascot && <MascotPicker current={settings.mascot} onPick={(mascot) => changeSettings({ mascot })} onClose={() => setPickingMascot(false)} />}
       {keysOpen && (

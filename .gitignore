@@ -9,3 +9,4 @@ __pycache__/
 .hypothesis/
 test-results/
 playwright-report/
+release/
