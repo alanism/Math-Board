@@ -9,6 +9,7 @@ import { KeysDialog } from "./ui/KeysDialog";
 import { MascotAvatar, MascotPicker, ModeSwitch } from "./ui/MascotBar";
 import { InstallDialog } from "./ui/InstallDialog";
 import { DeskButton, DeskPicker } from "./ui/DeskPicker";
+import { MoreMenu } from "./ui/MoreMenu";
 import { applyDesk } from "./model/desk";
 import { applyUpdate, hasUpdate, isInstalled, onPwaChange } from "./pwa";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type AiSettings } from "./tutor/keys";
@@ -222,6 +223,28 @@ export function App() {
   };
 
   const current = problems?.find((p) => p.id === selected) ?? null;
+  const extras = (
+    <>
+      <DeskButton current={settings.desk} onOpen={() => setPickingDesk(true)} />
+      {!isInstalled() && (
+        <button type="button" className="btn" onClick={() => setInstallOpen(true)}>Install</button>
+      )}
+      <button type="button" className="btn" onClick={doExport} disabled={!problems?.length}>Export</button>
+      <label className="btn">
+        Import
+        <input
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = ""; // the same file can be chosen again
+            if (f) void doImport(f);
+          }}
+        />
+      </label>
+    </>
+  );
   const engineLabel =
     status.state === "loading"
       ? "Loading the math engine…"
@@ -248,19 +271,13 @@ export function App() {
               Update ready · reload
             </button>
           )}
-          {!isInstalled() && (
-            <button type="button" className="btn" onClick={() => setInstallOpen(true)}>Install</button>
-          )}
           <button type="button" className="btn btn-primary" onClick={() => setPicking(true)}>New problem</button>
-          <DeskButton current={settings.desk} onOpen={() => setPickingDesk(true)} />
           <button type="button" className="btn" onClick={() => setKeysOpen(true)} title="Your Meta and ElevenLabs keys">
             Keys{settings.metaKey ? "" : " ·"}
           </button>
-          <button type="button" className="btn" onClick={doExport} disabled={!problems?.length}>Export</button>
-          <label className="btn">
-            Import
-            <input type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
-          </label>
+          {/* Desk, Install, Export and Import: inline on a desktop, under More on an iPad */}
+          <div className="topbar-extra">{extras}</div>
+          <MoreMenu>{extras}</MoreMenu>
         </div>
       </header>
 

@@ -101,9 +101,68 @@ body {
   display: flex;
   gap: 8px;
 }
-/* On a phone the top bar wraps: brand and status, then Casual/Thinking, then the buttons in
-   rows, so nothing runs off the edge of the screen. */
-@media (max-width: 860px) {
+/* Desktop and iPad are the designed layouts; a phone works but isn't the target.
+   - 1240 px and up (desktop, laptop): everything in the top bar.
+   - 744-1239 px (every iPad, portrait and landscape): one compact sticky row. The brand text is
+     hidden (the avatar stays); Desk, Install, Export and Import move under More.
+   - Below 744 px (phones): the bar wraps into rows and scrolls away. */
+.topbar-extra {
+  display: contents;
+}
+.topbar-more {
+  display: none;
+  position: relative;
+}
+.topbar-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.topbar-more > summary::-webkit-details-marker {
+  display: none;
+}
+.topbar-more[open] > summary {
+  background: var(--ll-sticky-yellow);
+}
+.more-sheet {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 190px;
+  padding: 12px;
+  background: var(--ll-slip);
+  box-shadow: var(--ll-shadow-lift);
+  animation: ll-sheet-drop var(--ll-dur-sheet) var(--ll-ease-dialog) both;
+}
+.more-sheet .btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+@media (max-width: 1239px) {
+  .topbar {
+    gap: 10px;
+    padding: 8px 14px;
+  }
+  .brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .topbar-extra {
+    display: none;
+  }
+  .topbar-more {
+    display: block;
+  }
+}
+@media (max-width: 743px) {
   .topbar {
     flex-wrap: wrap;
     row-gap: 8px;
@@ -180,9 +239,24 @@ body {
   padding: var(--mb-gap);
   flex: 1;
 }
-@media (max-width: 860px) {
+@media (max-width: 1099px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: 200px minmax(0, 1fr); /* iPad portrait: a narrower list, still beside the board */
+  }
+}
+@media (max-width: 743px) {
+  .layout {
+    grid-template-columns: 1fr; /* phones: the list above the board */
+  }
+}
+
+/* Touch screens (iPad): every target at least 44 px, Apple's minimum. */
+@media (pointer: coarse) {
+  :root {
+    --ll-hit: 44px;
+  }
+  .delete {
+    min-width: 44px;
   }
 }
 
@@ -443,7 +517,27 @@ body {
   padding: 0 8px;
   background: var(--ll-sticky-blue);
   border-radius: 3px 8px 4px 9px / 8px 3px 9px 4px;
-  cursor: default;
+  cursor: pointer;
+}
+.chip.is-focus {
+  box-shadow: 0 0 0 2px var(--ll-ink);
+}
+.chip:focus-visible {
+  outline: 2px solid var(--ll-focus);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .chip {
+    display: inline-block;
+    padding: 6px 10px; /* a finger-sized target */
+  }
+}
+.working > li {
+  cursor: pointer;
+}
+.working > li.is-shown > h3 {
+  text-decoration: underline 2px var(--ll-hi);
+  text-underline-offset: 4px;
 }
 .say {
   margin: 2px 0;

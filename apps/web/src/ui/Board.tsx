@@ -217,15 +217,36 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
         {reveal && st.state === "verified" && data && (
           <ol className="working" ref={playOnce(`${p.id}:working`)} style={{ "--n": data.steps.length } as CSSProperties}>
             {data.steps.map((s, i) => (
-              <li key={s.id} onMouseEnter={() => setStepIndex(i)} style={{ "--i": i } as CSSProperties}>
+              <li
+                key={s.id}
+                style={{ "--i": i } as CSSProperties}
+                className={multi && (stepIndex ?? data.steps.length - 1) === i ? "is-shown" : undefined}
+                // a mouse or Apple Pencil hovering, or a tap, shows this step's picture
+                onPointerEnter={(e) => e.pointerType !== "touch" && setStepIndex(i)}
+                onClick={() => setStepIndex(i)}
+              >
                 <h3>{multi ? `${i + 1}. ` : ""}{s.label}</h3>
                 <p className="uses">
                   {s.inputs.map((inp, j) => (
                     <span
                       key={j}
-                      className="chip"
-                      onMouseEnter={() => setFocusRef(inp.ref)}
-                      onMouseLeave={() => setFocusRef(null)}
+                      className={`chip${focusRef === inp.ref ? " is-focus" : ""}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={focusRef === inp.ref}
+                      // hover (mouse, Apple Pencil) shows where this number comes from; a tap or
+                      // Enter pins it until tapped again
+                      onPointerEnter={(e) => e.pointerType !== "touch" && setFocusRef(inp.ref)}
+                      onPointerLeave={(e) => e.pointerType !== "touch" && setFocusRef(null)}
+                      onClick={(e) => {
+                        if ((e.nativeEvent as PointerEvent).pointerType === "mouse") return; // hover already shows it
+                        setFocusRef((cur) => (cur === inp.ref ? null : inp.ref));
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter" && e.key !== " ") return;
+                        e.preventDefault();
+                        setFocusRef((cur) => (cur === inp.ref ? null : inp.ref));
+                      }}
                       title={`${inp.role.replace("_", " ")}: ${inp.label}`}
                     >
                       {inp.label} {inp.display}

@@ -1,7 +1,7 @@
 # Every push and pull request: Python engine tests, wheel build, type check, web tests
 # (including the Pyodide engine and the CSP check), and a production build.
-# Pushes to main then publish the built app to GitHub Pages.
-name: CI and Pages
+# Nothing is published: Math Board is local-first and runs from your own machine.
+name: CI
 
 on:
   push:
@@ -42,25 +42,3 @@ jobs:
 
       - name: Check the built page carries the Content Security Policy
         run: grep -q 'http-equiv="Content-Security-Policy"' apps/web/dist/index.html
-
-      - uses: actions/upload-pages-artifact@v4
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        with:
-          path: apps/web/dist
-
-  deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: test-and-build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
