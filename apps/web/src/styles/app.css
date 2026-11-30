@@ -3,11 +3,42 @@
 
 :root {
   --mb-gap: 16px;
-  /* The desk is a strand-bamboo tabletop (styles/desk/wood.svg, after IKEA ANFALLARE); papers lie
-     on it. The flat colour is the surface average, for anything that needs one value. */
+}
+
+/* ---- the desk ----------------------------------------------------------
+   Three tabletops, chosen under Desk and set as data-desk on <html>. Papers lie on all of them.
+   --ll-desk is the surface's average colour, for anything that needs one value. */
+:root,
+:root[data-desk="bamboo"] {
+  /* strand bamboo, after the IKEA ANFALLARE top */
   --ll-desk: #d6a669;
   --ll-desk-deep: #b98650;
-  --mb-desk-wood: url("./desk/wood.svg");
+  --mb-desk-image: radial-gradient(ellipse 130% 110% at 50% 30%, transparent 60%, rgb(var(--ll-shade) / 0.14)), url("./desk/bamboo.svg");
+  --mb-desk-size: 100% 100%, 900px 600px;
+  --mb-desk-attach: fixed, scroll;
+}
+:root[data-desk="concrete"] {
+  /* polished concrete: cool grey, a little lift on the papers */
+  --ll-desk: #b5b3ae;
+  --ll-desk-deep: #9b9993;
+  --ll-shadow-k: 1.2;
+  --mb-desk-image: radial-gradient(ellipse 130% 110% at 50% 30%, transparent 55%, rgb(40 40 40 / 0.16)), url("./desk/concrete.svg");
+  --mb-desk-size: 100% 100%, 600px 600px;
+  --mb-desk-attach: fixed, scroll;
+}
+:root[data-desk="gloss"] {
+  /* gloss white lacquer: cool white with two soft window reflections that stay put while the
+     papers scroll. White is close to the cream paper, so the papers cast stronger shadows. */
+  --ll-desk: #e9eaea;
+  --ll-desk-deep: #d3d5d6;
+  --ll-shadow-k: 1.7;
+  --mb-desk-image:
+    linear-gradient(112deg, transparent 22%, rgb(255 255 255 / 0.7) 31%, rgb(255 255 255 / 0.15) 36%, transparent 41%, transparent 47%, rgb(255 255 255 / 0.5) 50%, transparent 55%),
+    radial-gradient(ellipse 90% 60% at 30% 0%, rgb(255 255 255 / 0.75), transparent 70%),
+    radial-gradient(ellipse 130% 110% at 50% 30%, transparent 55%, rgb(60 70 80 / 0.12)),
+    linear-gradient(180deg, #eeefef, #e3e5e6);
+  --mb-desk-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  --mb-desk-attach: fixed, fixed, fixed, fixed;
 }
 
 html,
@@ -19,12 +50,9 @@ body,
 body {
   margin: 0;
   background-color: var(--ll-desk);
-  /* A soft lamp-light falloff over the planks; the light stays put while papers scroll. */
-  background-image:
-    radial-gradient(ellipse 130% 110% at 50% 30%, transparent 60%, rgb(var(--ll-shade) / 0.14)),
-    var(--mb-desk-wood);
-  background-size: 100% 100%, 900px 600px;
-  background-attachment: fixed, scroll;
+  background-image: var(--mb-desk-image);
+  background-size: var(--mb-desk-size);
+  background-attachment: var(--mb-desk-attach);
 }
 
 .app {
@@ -72,6 +100,24 @@ body {
   margin-left: auto;
   display: flex;
   gap: 8px;
+}
+/* On a phone the top bar wraps: brand and status, then Casual/Thinking, then the buttons in
+   rows, so nothing runs off the edge of the screen. */
+@media (max-width: 860px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 8px 12px;
+    position: static; /* wrapped, it's tall: let it scroll away instead of covering the board */
+  }
+  .topbar-actions {
+    flex-wrap: wrap;
+    margin-left: 0;
+    width: 100%;
+  }
+  .topbar-actions .btn {
+    padding: 4px 10px;
+  }
 }
 
 .btn {
@@ -210,8 +256,9 @@ body {
 }
 .sheet-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
+  gap: 6px 10px;
   margin-bottom: 10px;
   border-bottom: 1.5px solid var(--ll-rule-blue);
   padding-bottom: 6px;
@@ -1018,4 +1065,208 @@ body {
 .eval-run td {
   font-size: 0.85rem;
   vertical-align: top;
+}
+
+/* ---- desk picker -------------------------------------------------------- */
+.desk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.desk-btn .desk-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.2px solid var(--ll-ink);
+}
+.desk-swatch {
+  display: block;
+}
+.desk-swatch.is-bamboo {
+  background: url("./desk/bamboo.svg") 0 0 / 450px 300px, #d6a669;
+}
+.desk-swatch.is-concrete {
+  background: url("./desk/concrete.svg") 0 0 / 300px 300px, #b5b3ae;
+}
+.desk-swatch.is-gloss {
+  background:
+    linear-gradient(112deg, transparent 25%, rgb(255 255 255 / 0.85) 38%, transparent 50%, transparent 58%, rgb(255 255 255 / 0.6) 64%, transparent 70%),
+    linear-gradient(180deg, #eeefef, #dfe1e2);
+}
+.desk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0 18px;
+}
+@media (max-width: 560px) {
+  .desk-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.desk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 8px 8px 10px;
+  background: var(--ll-paper);
+  border: 1.4px solid var(--ll-pencil-mark);
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--ll-ink);
+  font: inherit;
+}
+.desk-card .desk-swatch {
+  height: 96px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgb(var(--ll-shade) / 0.15);
+}
+.desk-card.is-current {
+  border-color: var(--ll-ink);
+  box-shadow: 0 0 0 2px var(--ll-hi);
+}
+.desk-card:focus-visible {
+  outline: 2px solid var(--ll-focus);
+  outline-offset: 2px;
+}
+.desk-name {
+  font-weight: 600;
+}
+.desk-note {
+  font-size: 0.85rem;
+  color: var(--ll-ink-soft);
+}
+
+/* ---- motion: the looseleaf kit --------------------------------------------
+   Things settle once, new ink soaks in, only live things boil. Every duration is a looseleaf
+   token times --ll-motion, and the OS "reduce motion" setting sets that to 0 (looseleaf.css), so
+   everything lands on its last frame at once. Entrances that must not replay after each edit
+   are started by playOnce (ui/motion.ts), which adds .play. */
+
+@keyframes mb-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mb-fill-in {
+  from {
+    fill-opacity: 0;
+  }
+  to {
+    fill-opacity: 1;
+  }
+}
+/* The mascot during a live call: three drawings stepped about six times a second. */
+@keyframes mb-boil {
+  0% {
+    transform: rotate(-1.2deg);
+  }
+  33.333% {
+    transform: rotate(0.9deg) translate(0.6px, -0.6px);
+  }
+  66.666% {
+    transform: rotate(-0.2deg) translate(-0.5px, 0.4px);
+  }
+  100% {
+    transform: rotate(-1.2deg);
+  }
+}
+
+/* The engine's picture draws itself: outlines along their length, then the fills, then labels. */
+.draw-host.play [data-draw="stroke"] {
+  stroke-dasharray: 1;
+  animation:
+    ll-draw var(--ll-dur-draw) var(--ll-ease-out) both,
+    mb-fill-in var(--ll-dur-soak) var(--ll-ease-out) both;
+  animation-delay: calc(var(--d, 0) * 1ms * var(--ll-motion)), calc((var(--d, 0) + 420) * 1ms * var(--ll-motion));
+}
+.draw-host.play [data-draw="fade"] {
+  animation: mb-fade var(--ll-dur-soak) var(--ll-ease-out) both;
+  animation-delay: calc((var(--d, 0) + 300) * 1ms * var(--ll-motion));
+}
+.draw-host.play [data-draw="text"] {
+  animation: mb-fade var(--ll-dur-soak) var(--ll-ease-out) both;
+  animation-delay: calc(var(--d, 0) * 1ms * var(--ll-motion));
+}
+
+/* The working soaks in a step at a time, then the answer gets a swipe of highlighter. */
+.working.play > li {
+  animation: ll-soak var(--ll-dur-soak) var(--ll-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 170ms * var(--ll-motion));
+}
+.working .answer {
+  position: relative;
+  z-index: 0;
+}
+.working .answer::before {
+  content: "";
+  position: absolute;
+  inset: 0.08em -0.32em 0.02em -0.32em;
+  z-index: -1;
+  background: var(--ll-hi);
+  opacity: 0.8;
+  border-radius: 3px 7px 4px 6px;
+  transform: rotate(-0.8deg);
+}
+.working.play .answer::before {
+  animation: ll-wipe var(--ll-dur-draw) var(--ll-ease-out) both;
+  animation-delay: calc((var(--n, 1) * 170 + 260) * 1ms * var(--ll-motion));
+}
+
+/* New tutor replies and voice lines soak in like wet ink. */
+.tutor-turn.is-new .tutor-a,
+.tutor-turn.is-new .frame-proposal {
+  animation: ll-soak var(--ll-dur-soak) var(--ll-ease-out) both;
+}
+.voice-line {
+  animation: ll-soak var(--ll-dur-soak) var(--ll-ease-out) both;
+}
+
+/* Opening a problem lays its sheets on the desk; a new problem drops onto the list. */
+.board > .sheet {
+  animation: ll-sheet-drop var(--ll-dur-sheet) var(--ll-ease-dialog) both;
+}
+.board > .sheet:nth-child(2) {
+  animation-delay: calc(50ms * var(--ll-motion));
+}
+.board > .sheet:nth-child(3) {
+  animation-delay: calc(100ms * var(--ll-motion));
+}
+.board > .sheet:nth-child(4) {
+  animation-delay: calc(150ms * var(--ll-motion));
+}
+.problem-item.is-fresh {
+  animation: ll-drop var(--ll-dur-drop) var(--ll-ease-settle) both;
+}
+
+/* Dialogs are sheets dropped on top. */
+.picker[open] {
+  animation: ll-sheet-drop var(--ll-dur-sheet) var(--ll-ease-dialog) both;
+}
+.picker[open]::backdrop {
+  animation: mb-fade var(--ll-dur-fade) var(--ll-ease-out) both;
+}
+
+/* A changed status is stamped on; a right answer pops; notes are tossed in from the corner. */
+.status-text {
+  display: inline-block;
+  animation: ll-pop var(--ll-dur-pop) var(--ll-ease-pop) both;
+}
+.your-answer .ok,
+.your-answer .no {
+  display: inline-flex;
+  animation: ll-pop var(--ll-dur-pop) var(--ll-ease-pop) both;
+}
+.btn.update,
+.notice {
+  animation: ll-toss var(--ll-dur-toss) var(--ll-ease-settle) both;
+}
+
+/* Only a live thing boils: the companion while a voice call is open. */
+.mascot-avatar.is-listening img {
+  animation: mb-boil calc(0.5s * var(--ll-motion)) step-end infinite;
 }

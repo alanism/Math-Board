@@ -1,12 +1,13 @@
 // The four cards of one problem:
 // Domain (the issue), Concept (knowns and the unknown), Representation (the picture), Reasoning (the working).
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { StepOut } from "../engine/protocol";
 import { sameNumber, stateOf } from "../model/plan";
 import { FRAMES } from "../model/templates";
 import type { Known, Problem } from "../model/types";
 import { EMPTY_SKETCH, reconcile, type Sketch } from "../model/sketch";
 import { Picture } from "./Picture";
+import { markDrawOn, playOnce } from "./motion";
 import { SketchPad } from "./SketchPad";
 import { TutorPanel } from "./TutorPanel";
 import type { AiSettings } from "../tutor/keys";
@@ -163,7 +164,10 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             <h3 className="rep-sub">The engine's picture</h3>
             {st.state === "verified" && shownStep ? (
               <>
-                <Picture data={shownStep.picture} reveal={reveal} title={shownStep.label} />
+                {/* draws itself on opening, on stepping to another picture, or when the shape changes */}
+                <div className="draw-host" ref={playOnce(`${p.id}:picture:${steps.indexOf(shownStep)}:${p.steps.map((x) => x.op).join(",")}`, markDrawOn)}>
+                  <Picture data={shownStep.picture} reveal={reveal} title={shownStep.label} />
+                </div>
                 <p className="caption">{shownStep.label}</p>
               </>
             ) : st.state === "pending" ? (
@@ -211,9 +215,9 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
         )}
 
         {reveal && st.state === "verified" && data && (
-          <ol className="working">
+          <ol className="working" ref={playOnce(`${p.id}:working`)} style={{ "--n": data.steps.length } as CSSProperties}>
             {data.steps.map((s, i) => (
-              <li key={s.id} onMouseEnter={() => setStepIndex(i)}>
+              <li key={s.id} onMouseEnter={() => setStepIndex(i)} style={{ "--i": i } as CSSProperties}>
                 <h3>{multi ? `${i + 1}. ` : ""}{s.label}</h3>
                 <p className="uses">
                   {s.inputs.map((inp, j) => (
@@ -232,7 +236,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
                   <p key={j} className="say">{line}</p>
                 ))}
                 {symbols && <pre className="math">{s.math.join("\n")}</pre>}
-                <p className="result">= <strong>{s.result.display}</strong></p>
+                <p className="result">= <strong className={i === data.steps.length - 1 ? "answer" : undefined}>{s.result.display}</strong></p>
               </li>
             ))}
           </ol>

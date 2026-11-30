@@ -1,6 +1,7 @@
 // Bring your own keys. They are kept on this device (IndexedDB) and sent only to
 // Meta and ElevenLabs, straight from the browser. They never go into exported boards.
 import { getSetting, putSetting } from "../model/store";
+import { DEFAULT_DESK, isDesk, type DeskId } from "../model/desk";
 
 export type Effort = "minimal" | "low" | "medium" | "high";
 export type Mode = "casual" | "thinking";
@@ -17,6 +18,7 @@ export interface AiSettings {
   thinkingVoiceModel: string; // voice, Thinking mode
   mode: Mode;
   mascot: string;
+  desk: DeskId;
 }
 
 export const DEFAULT_SETTINGS: AiSettings = {
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: AiSettings = {
   thinkingVoiceModel: "eleven_realtime_v1_max",
   mode: "casual",
   mascot: "phaedra",
+  desk: DEFAULT_DESK,
 };
 
 /** Casual: Muse Spark Contributor and Realtime Mini. Thinking: Muse Wonder and Realtime Max. */
@@ -46,7 +49,9 @@ export async function loadSettings(): Promise<AiSettings> {
   try {
     const saved = (await getSetting<Partial<AiSettings> & { voice?: string }>(KEY)) ?? {};
     delete saved.voice; // older builds stored a voice name; voices now come from the mascot
-    return { ...DEFAULT_SETTINGS, ...saved };
+    const merged = { ...DEFAULT_SETTINGS, ...saved };
+    if (!isDesk(merged.desk)) merged.desk = DEFAULT_DESK;
+    return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

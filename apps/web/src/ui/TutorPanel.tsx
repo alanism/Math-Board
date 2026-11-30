@@ -32,6 +32,8 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
   const [busy, setBusy] = useState<TutorMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [turns, setTurns] = useState<TutorTurn[]>(() => history.get(p.id) ?? []);
+  // Replies already on screen when the panel opened don't soak in again; only new ones do.
+  const [asked, setAsked] = useState(0); // replies added since the panel opened
 
   const keepVoice = (text: string, model: string) =>
     onKeep({ notes: [...(p.notes ?? []), { id: newId("n"), text, mode: "voice", model, at: Date.now() }] });
@@ -69,6 +71,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
       const next = [...turns, turn].slice(-20);
       history.set(p.id, next);
       setTurns(next);
+      setAsked((n) => n + 1);
       if (mode === "ask") setQuestion("");
     } catch (err) {
       setError(err instanceof MetaError ? err.message : "Something went wrong asking the tutor.");
@@ -116,7 +119,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
 
       <ol className="tutor-turns" aria-live="polite">
         {turns.map((t, i) => (
-          <li key={i} className="tutor-turn">
+          <li key={i} className={`tutor-turn${i >= turns.length - asked ? " is-new" : ""}`}>
             <p className="tutor-q">{t.question}</p>
             {t.frame && (
               <div className="frame-proposal">

@@ -78,6 +78,11 @@ The tutor must use the `calculate` tool, which runs the local Python engine, for
 - **Casual / Thinking.** Casual uses `muse-spark-1.3-contributor` for typed answers and `eleven_realtime_v1_mini` for voice. Thinking uses `muse-wonder-1.0` and `eleven_realtime_v1_max`, for harder math and better drawings, at Standard rates.
 - **The tutor sees the board.** When you share the drawing, or press **Draw it for me**, the tutor gets a PNG snapshot (your drawing with a coordinate grid, beside the engine's picture) and the board as JSON. It can draw lines, rectangles and compass circles, add labels tied to your knowns or to "?", and move or erase marks with `draw_on_board`. Its marks are green, capped at 24 actions per turn, and land as one change that Ctrl+Z removes.
 
+### Desk and motion
+
+- **Desk.** Under **Desk** in the top bar: strand **bamboo** (the default, after IKEA's ANFALLARE top), polished **concrete**, or **gloss white** lacquer. Bamboo and concrete are small tileable SVGs drawn by the browser (`apps/web/src/styles/desk/`, inlined into the CSS); gloss white is CSS gradients, with window reflections that stay put while the papers scroll and stronger paper shadows. The choice is saved with your settings and painted before the app loads, so it never flashes.
+- **Motion** uses looseleaf's own kit and rules: things settle once, new ink soaks in, only live things boil. The engine's picture draws itself (outlines, then fills, then labels); the working soaks in a step at a time and the answer gets a swipe of highlighter; new tutor replies and voice lines soak in; opening a problem lays its sheets down; dialogs drop in; a right answer pops; the companion boils only during a live voice call. Each entrance plays once per problem per session (`ui/motion.ts`), so a recalculation after an edit never replays it. The OS "reduce motion" setting turns all of it off.
+
 ### Voice
 
 With an ElevenLabs key, **Talk it through** starts a voice call with Eleven Realtime (`eleven_realtime_v1_mini`, voice "brian").

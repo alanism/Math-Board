@@ -8,6 +8,8 @@ import { Board } from "./ui/Board";
 import { KeysDialog } from "./ui/KeysDialog";
 import { MascotAvatar, MascotPicker, ModeSwitch } from "./ui/MascotBar";
 import { InstallDialog } from "./ui/InstallDialog";
+import { DeskButton, DeskPicker } from "./ui/DeskPicker";
+import { applyDesk } from "./model/desk";
 import { applyUpdate, hasUpdate, isInstalled, onPwaChange } from "./pwa";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type AiSettings } from "./tutor/keys";
 
@@ -25,6 +27,9 @@ export function App() {
   const [keysOpen, setKeysOpen] = useState(false);
   const [pickingMascot, setPickingMascot] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
+  const [pickingDesk, setPickingDesk] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null); // a problem just added: it drops onto the desk
   const [, setPwaTick] = useState(0);
   useEffect(() => onPwaChange(() => setPwaTick((n) => n + 1)), []);
   const changeSettings = (change: Partial<AiSettings>) =>
@@ -51,8 +56,16 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void loadSettings().then(setSettings);
+    void loadSettings().then((s) => {
+      setSettings(s);
+      setSettingsLoaded(true);
+    });
   }, []);
+
+  // Only after the saved settings load, so the default desk never flashes over the chosen one.
+  useEffect(() => {
+    if (settingsLoaded) applyDesk(settings.desk);
+  }, [settingsLoaded, settings.desk]);
 
   // Engine status, plus one known calculation before we call it ready.
   useEffect(
@@ -146,6 +159,8 @@ export function App() {
         : { ...snap, rev: (current?.rev ?? snap.rev) + 1, updatedAt: Date.now() };
       void save(next);
       setSelected(snap.id);
+      // Undoing a delete puts the problem back in its place in the list.
+      if (!current) return [...list, next].sort((a, b) => a.createdAt - b.createdAt);
       return list.map((p) => (p.id === snap.id ? next : p));
     });
   }, []);
@@ -168,6 +183,7 @@ export function App() {
     void save(p);
     setProblems((list) => [...(list ?? []), p]);
     setSelected(p.id);
+    setFresh(p.id);
     setPicking(false);
   };
 
@@ -223,7 +239,7 @@ export function App() {
         <MascotAvatar settings={settings} onPick={() => setPickingMascot(true)} />
         <h1 className="brand">Math Board</h1>
         <span className={`status status-${status.state}`} role="status" title={status.state === "ready" ? `started in ${status.coldMs} ms` : status.state === "error" ? status.error : undefined}>
-          {engineLabel}
+          <span key={engineLabel} className="status-text">{engineLabel}</span>
         </span>
         <ModeSwitch mode={settings.mode} onChange={(mode) => changeSettings({ mode })} />
         <div className="topbar-actions">
@@ -236,6 +252,7 @@ export function App() {
             <button type="button" className="btn" onClick={() => setInstallOpen(true)}>Install</button>
           )}
           <button type="button" className="btn btn-primary" onClick={() => setPicking(true)}>New problem</button>
+          <DeskButton current={settings.desk} onOpen={() => setPickingDesk(true)} />
           <button type="button" className="btn" onClick={() => setKeysOpen(true)} title="Your Meta and ElevenLabs keys">
             Keys{settings.metaKey ? "" : " ·"}
           </button>
@@ -258,7 +275,7 @@ export function App() {
           {(problems ?? []).map((p) => {
             const s = stateOf(p).state;
             return (
-              <div key={p.id} className={`problem-item${p.id === selected ? " is-selected" : ""}`}>
+              <div key={p.id} className={`problem-item${p.id === selected ? " is-selected" : ""}${p.id === fresh ? " is-fresh" : ""}`}>
                 <button type="button" onClick={() => setSelected(p.id)} aria-current={p.id === selected}>
                   <span className="problem-title">{p.title || "Untitled"}</span>
                   <span className="problem-meta">{p.steps.length > 1 ? `${p.steps.length} steps` : "one step"} · {s === "verified" ? "checked" : s === "pending" ? "working…" : "needs a fix"}</span>
@@ -289,6 +306,7 @@ export function App() {
 
       {picking && <FramePicker onPick={addProblem} onClose={() => setPicking(false)} />}
       {installOpen && <InstallDialog onClose={() => setInstallOpen(false)} />}
+      {pickingDesk && <DeskPicker current={settings.desk} onPick={(desk) => changeSettings({ desk })} onClose={() => setPickingDesk(false)} />}
       {pickingMascot && <MascotPicker current={settings.mascot} onPick={(mascot) => changeSettings({ mascot })} onClose={() => setPickingMascot(false)} />}
       {keysOpen && (
         <KeysDialog
