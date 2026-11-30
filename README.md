@@ -2,6 +2,8 @@
 
 Put a real problem into math you can see and check.
 
+**Open it:** https://alanism.github.io/Math-Board/ — then press **Install** in the top bar to keep it as an app. Bring your own Meta and ElevenLabs keys for the tutor and voice; the board and the math work without them.
+
 Math Board is for any adult with a problem from home, family or work: scaling a recipe, painting a room, checking a percentage in a draft, pricing an order. It replaces the calculator and the spreadsheet with four paper cards. There are 16 starter problems under Home, Money, Work and Family, all covered by the tutor evals:
 
 1. **The issue (Domain):** the problem in your own words.
@@ -24,6 +26,8 @@ npm run build      # static files in apps/web/dist, no server needed
 
 You also need [uv](https://docs.astral.sh/uv/) for the Python package.
 
+**CI and publishing:** `.github/workflows/ci.yml` runs `npm test` and a production build on every push and pull request, and checks that the built page carries the Content Security Policy. Each push to `main` then publishes `apps/web/dist` to GitHub Pages. The build uses relative paths, so the same files work at `/Math-Board/`, at a domain root, or from a local folder.
+
 ## Tutor evals
 
 Open `evals.html` on the same address as the app (for example `http://localhost:4173/evals.html`). It uses the keys saved in Math Board.
@@ -38,6 +42,7 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 - **Install** in the top bar opens one short note for parents, then the browser's own install prompt (Chrome, Edge, ChromeOS). Where there's no prompt, the note says where to find install: Safari's Add to Dock or Add to Home Screen. Firefox can't install web apps, but the app works fully in a tab. No administrator password is needed. Nothing inside the app repeats the note.
 - **Updates:** a new version waits until you press **Update ready · reload**.
 - **Content Security Policy:** the built page allows scripts and styles only from itself, and network calls only to itself, `api.meta.ai` and `*.elevenlabs.io`. No inline or eval code. Pyodide runs in a worker. The policy is `CSP` in `apps/web/vite.config.ts`, and `src/csp.test.ts` keeps it strict.
+- On GitHub Pages the policy comes from the page's own `<meta>` tag; Pages can't send custom headers, so `frame-ancestors` and the `_headers` file below don't apply there.
 - `public/_headers` adds `frame-ancestors 'none'`, `nosniff`, `no-referrer` and a microphone-only-here Permissions-Policy for hosts that read it (Netlify, Cloudflare Pages).
 - **Red team:** see [docs/red-team.md](docs/red-team.md) for what was attacked, what was fixed and what is accepted. `src/tutor/redteam.test.ts` keeps each attack from working again.
 - **Testing the built app against local stand-ins:** build with `MB_ALLOW_LOCAL_APIS=1 npm run build`, which adds `localhost` to `connect-src`.
