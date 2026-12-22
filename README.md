@@ -49,7 +49,7 @@ npm run build      # static files in apps/web/dist, no server needed
 
 You also need [uv](https://docs.astral.sh/uv/) for the Python package.
 
-**CI:** `.github/workflows/ci.yml` runs `npm test` and a production build on every push and pull request, and checks that the built page carries the Content Security Policy. Nothing is published anywhere.
+**Before a merge:** `npm run check` runs `npm test`, the launcher tests (if Deno is installed), a production build, and a check that the built page carries the Content Security Policy. It all runs on your own machine; there are no GitHub Actions.
 
 ## Tutor evals
 
@@ -58,7 +58,7 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 - **Typed:** 74 cases across scaling, percent change (including decreases), area with whole boxes, money per one, margins with packs, multi-step paint, walkways, sharing, hints, framing from the user's words alone, ambiguous starting points, the 8 newest starters as written (the older ones appear with varied numbers), and 4 red-team cases (orders hidden in the issue text or a label, "just ballpark it", "skip the hint"), and 6 context-first cases: two graded worksheets drawn as photos and read live, three problems set up from a description (graded by having the engine calculate the board the companion built), and "make it real". Run one group with `evals.html?cases=homework,start,real`. A **Re-run failed cases** button retries only the failures, for example after a network blip.
 - **Voice:** 8 answer-type questions typed into live calls; the tutor answers out loud.
 - **Grading is by fixed rules, not by another model.** The engine's number must be stated (digits or words, "seven dollars and fifty cents" included). No uncalculated number may appear. Hints must not give the answer. Frames must check out in the engine. An ambiguous starting point must be asked about.
-- **Records:** each run records the model, the companion, the prompt version (a hash of the instructions) and the engine version, and can be downloaded as JSON. `src/evals/evals.test.ts` checks in CI that every case's story matches its board, every board calculates, and every grader catches its failure.
+- **Records:** each run records the model, the companion, the prompt version (a hash of the instructions) and the engine version, and can be downloaded as JSON. `src/evals/evals.test.ts` checks that every case's story matches its board, every board calculates, and every grader catches its failure.
 
 ## Install and security
 
