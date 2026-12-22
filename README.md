@@ -75,6 +75,7 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 |---|---|
 | `packages/ucc-math` | The exact math engine: units, a fixed set of operations, and the JSON contract (`engine.py`). |
 | `packages/ucc-math/tests/fixtures/golden.json` | Golden problems, checked under both CPython and Pyodide. |
+| `packages/ucc-math/tests/fixtures/assessment_types.json` | One made-up example for each kind of UCC math assessment question a calculation can answer. |
 | `apps/web` | Vite + React 19 + Tailwind v4 app, installable as a PWA. |
 | `apps/web/src/engine` | The Pyodide worker and its client (4 KB request cap, 10 s timeout, restart on failure). |
 | `apps/web/src/model` | The problem model, revisions (stale results are never shown as verified), and IndexedDB storage. |
@@ -109,6 +110,7 @@ The tutor must use the `calculate` tool, which runs the local Python engine, for
 - **The goal behind the goal.** The companion names what the number is for ("really: one trip to the store"), builds the board with **edit_board** (title, unknown, knowns, steps), lets the engine check it, and answers. A number you didn't give is marked **assumed · change it if you know better**; typing over it makes it yours. Each turn's changes are listed and undone together with Ctrl+Z; in a voice call each change is its own undo, and an empty issue card gets what you said, in your words.
 - **Homework.** From a photo of a worksheet or a graded quiz or test: what the child got right first, then for each item marked wrong, what it asks, the likely mix-up (said kindly), the engine's answer, a sentence to say to the child, and a real-life version; the first wrong item lands on the board to work together. **Make it real** turns any exercise into an everyday situation with the same numbers. It assumes the adult doesn't remember this math.
 - **The engine does homework too.** `arithmetic` works exact expressions the way school teaches them (common denominators, tops times tops, flip and multiply, order of operations, mixed numbers) and `solve_linear` solves one-unknown equations by keeping the scales balanced, ending with a check. Numbers inside expressions are grounded like any other: a made-up one doesn't count as checked.
+- **Topics on the UCC math assessments.** The engine also covers exact roots and fractional powers; comparing, rounding, estimating, factors and repeating decimals; simplifying, factoring, completing the square, quadratics, inequalities and pairs of equations; triangles, circles, solids, slope and moves on a grid; and mean, median, spread, chance and ratio shares. Each one explains itself in words and draws its own picture. Questions that are answered by reading a picture, or that are about wording or judgement, have nothing to calculate: the companion can talk them through, but the engine doesn't check them.
 
 ### Desk and motion
 

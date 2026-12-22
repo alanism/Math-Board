@@ -19,8 +19,35 @@ export const OPS: Record<OpName, string> = {
   share: "share(total, by): per one; how many times one fits; with a rate, how much it takes (680 miles by 'miles per gallon' 28 → gallons); two different kinds make a rate ($45 by 12 gallons → $ per gallon)",
   round_up_packs: "round_up_packs(need, per_pack; pack = noun like 'cans'): whole packs to buy",
   convert: "convert(quantity; to = unit)",
-  arithmetic: "arithmetic(; expr = the exercise exactly as written, e.g. '3/4 + 2/3', '2 + 3 × 4', '15% of 80'): exact value with school working",
+  arithmetic: "arithmetic(; expr = the exercise exactly as written, e.g. '3/4 + 2/3', '2 + 3 × 4', '15% of 80', '√96', '8^(4/3)'): exact value with school working",
   solve_linear: "solve_linear(; equation = one-unknown equation as written, e.g. '3x + 5 = 20'): the unknown's value, balanced step by step",
+  simplify: "simplify(; expr = '2(x + 1) + 3x'): opens brackets and collects like terms",
+  factor: "factor(; expr = 'x² − 16'): as a product of brackets",
+  complete_square: "complete_square(; expr = quadratic): vertex form, and the lowest or highest value",
+  evaluate_at: "evaluate_at(; expr = 'x² − 5x', at = 'x = 3'): put numbers in for letters",
+  solve_quadratic: "solve_quadratic(; equation = 'x² = 64', optional pick = positive, larger or smaller)",
+  solve_inequality: "solve_inequality(; equation = '−2x + 8 > 10')",
+  solve_system: "solve_system(; equation = both equations with ; between them, optional pick = one letter)",
+  compare: "compare(parts, parts, …): in order, least to greatest",
+  round_to: "round_to(number; place = 'ten', 'tenth', 'whole number'…)",
+  estimate: "estimate(; expr = '39.8 × 4.1'): with easy numbers nearby",
+  root: "root(number; degree = square or cube, place = 'tenth'): also the side of a square from its area",
+  factors: "factors(number): factor pairs, prime or not",
+  decimal_form: "decimal_form(number = a fraction): its decimal, and whether it ends or repeats",
+  distance: "distance(start, end): how far apart on a number line",
+  triangle_area: "triangle_area(base, height)",
+  right_triangle: "right_triangle(side, other; find = long or short): the third side",
+  circle: "circle(radius; find = area or around, pi = '3.14' or 'exact')",
+  box: "box(length, width, height; find = volume or surface)",
+  prism: "prism(base = area of the base, height; shape = prism or pyramid): volume",
+  round_solid: "round_solid(radius, height; shape = cylinder or cone, pi): volume",
+  sphere: "sphere(radius; pi): volume",
+  slope: "slope(x1, y1, x2, y2; find = slope or start): a line through two points",
+  move_point: "move_point(x, y; move = 'translate 2 -1; reflect x-axis; rotate 90 clockwise; dilate 0.5')",
+  summary: "summary(parts, parts, …; find = mean, median, range, iqr, mad, q1 or q3)",
+  probability: "probability(ways, total): the chance",
+  outcomes: "outcomes(parts, parts, … = choices in each group; optional sum = the total dice must show): how many ways",
+  ratio_share: "ratio_share(total, this, rest): one side's share when a total is split this : rest",
 };
 
 export const ROLES: Record<OpName, string[]> = {
@@ -37,6 +64,89 @@ export const ROLES: Record<OpName, string[]> = {
   convert: ["quantity"],
   arithmetic: [],
   solve_linear: [],
+  simplify: [],
+  factor: [],
+  complete_square: [],
+  evaluate_at: [],
+  solve_quadratic: [],
+  solve_inequality: [],
+  solve_system: [],
+  compare: ["parts"],
+  round_to: ["number"],
+  estimate: [],
+  root: ["number"],
+  factors: ["number"],
+  decimal_form: ["number"],
+  distance: ["start", "end"],
+  triangle_area: ["base", "height"],
+  right_triangle: ["side", "other"],
+  circle: ["radius"],
+  box: ["length", "width", "height"],
+  prism: ["base", "height"],
+  round_solid: ["radius", "height"],
+  sphere: ["radius"],
+  slope: ["x1", "y1", "x2", "y2"],
+  move_point: ["x", "y"],
+  summary: ["parts"],
+  probability: ["ways", "total"],
+  outcomes: ["parts"],
+  ratio_share: ["total", "this", "rest"],
+};
+
+/** The text settings each operation takes, beside its inputs. */
+export const PARAMS: Partial<Record<OpName, string[]>> = {
+  round_up_packs: ["pack"],
+  convert: ["to"],
+  arithmetic: ["expr"],
+  solve_linear: ["equation"],
+  simplify: ["expr"],
+  factor: ["expr"],
+  complete_square: ["expr"],
+  evaluate_at: ["expr", "at"],
+  solve_quadratic: ["equation", "pick"],
+  solve_inequality: ["equation"],
+  solve_system: ["equation", "pick"],
+  round_to: ["place"],
+  estimate: ["expr"],
+  root: ["degree", "place"],
+  right_triangle: ["find", "place"],
+  circle: ["find", "pi"],
+  box: ["find"],
+  prism: ["shape"],
+  round_solid: ["shape", "pi"],
+  sphere: ["pi"],
+  slope: ["find"],
+  move_point: ["move"],
+  summary: ["find"],
+  outcomes: ["sum"],
+};
+
+/** Settings an operation can't work without. */
+const NEEDED = ["expr", "equation", "at", "move", "place"];
+const OPTIONAL_PLACE: OpName[] = ["root", "right_triangle"];
+
+/** The setting a step still needs before the engine can work it out, if any. */
+export function missingParam(st: Pick<PlanStep, "op" | "params">): string | undefined {
+  return PARAMS[st.op]?.find((name) => NEEDED.includes(name) && !st.params?.[name] && !(name === "place" && OPTIONAL_PLACE.includes(st.op)));
+}
+
+const LIMITS: Record<string, number> = { expr: 160, equation: 160, at: 80, move: 80 }; // the engine's own limits; others 24
+
+/** Schema fields for those settings, shared by calculate, propose_frame and edit_board. */
+export const PARAM_FIELDS = {
+  pack: { type: "string", description: "round_up_packs only: what a pack is called, e.g. 'cans'" },
+  to: { type: "string", description: "convert only: the unit to convert to" },
+  expr: { type: "string", description: "operations with expr: the expression exactly as on the page" },
+  equation: { type: "string", description: "solve operations: the equation or inequality exactly as on the page; two equations with ; between them" },
+  at: { type: "string", description: "evaluate_at only: what each letter is, e.g. 'x = 3'" },
+  find: { type: "string", description: "which thing to find, where the operation lists choices" },
+  place: { type: "string", description: "the place to round to, e.g. 'tenth'" },
+  pick: { type: "string", description: "solve_quadratic or solve_system: give just this answer" },
+  shape: { type: "string", description: "prism, pyramid, cylinder or cone" },
+  degree: { type: "string", description: "root only: square or cube" },
+  pi: { type: "string", description: "'3.14' unless the problem says otherwise; 'exact' keeps π" },
+  sum: { type: "string", description: "outcomes only: the total the dice must show" },
+  move: { type: "string", description: "move_point only: the moves in order, with ; between them" },
 };
 
 const OP_NAMES = Object.keys(OPS);
@@ -72,10 +182,7 @@ const step = {
         required: ["role", "ref"],
       },
     },
-    pack: { type: "string", description: "round_up_packs only: what a pack is called, e.g. 'cans'" },
-    to: { type: "string", description: "convert only: the unit to convert to" },
-    expr: { type: "string", description: "arithmetic only: the expression exactly as on the page" },
-    equation: { type: "string", description: "solve_linear only: the equation exactly as on the page" },
+    ...PARAM_FIELDS,
   },
   required: ["id", "op", "label", "inputs"],
 };
@@ -93,7 +200,7 @@ export const CALCULATE: ToolDef = {
     parameters: {
       type: "object",
       properties: {
-        knowns: { type: "array", items: known, maxItems: 32, description: "every number you use; empty for arithmetic and solve_linear, whose numbers are in expr or equation" },
+        knowns: { type: "array", items: known, maxItems: 32, description: "every number you use; empty for operations whose numbers are in expr or equation" },
         steps: { type: "array", items: step, minItems: 1, maxItems: 12 },
       },
       required: ["knowns", "steps"],
@@ -162,14 +269,10 @@ export function normalizeSteps(raw: unknown): PlanStep[] {
     }
     const paramsRaw = (o.params && typeof o.params === "object" ? o.params : {}) as Record<string, unknown>;
     const params: Record<string, string> = {};
-    const pack = s(o.pack, 24) || s(paramsRaw.pack, 24);
-    const to = s(o.to, 24) || s(paramsRaw.to, 24);
-    const expr = s(o.expr, 160) || s(paramsRaw.expr, 160);
-    const equation = s(o.equation, 160) || s(paramsRaw.equation, 160);
-    if (op === "round_up_packs" && pack) params.pack = pack;
-    if (op === "convert" && to) params.to = to;
-    if (op === "arithmetic" && expr) params.expr = expr;
-    if (op === "solve_linear" && equation) params.equation = equation;
+    for (const name of PARAMS[op] ?? []) {
+      const v = s(o[name], LIMITS[name] ?? 24) || s(paramsRaw[name], LIMITS[name] ?? 24);
+      if (v) params[name] = v;
+    }
     return { id: s(o.id, 40), op, label: s(o.label, 80) || s(o.id, 40), inputs, params: Object.keys(params).length ? params : undefined };
   });
 }

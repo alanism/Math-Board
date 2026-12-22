@@ -1,7 +1,7 @@
 // Turn the tutor's proposed frame into board content, after checking its shape.
 // The engine then calculates it before the user can accept it.
 import type { Known, PlanStep, Problem } from "../model/types";
-import { OPS, ROLES, normalizeKnowns, normalizeSteps } from "./tools";
+import { OPS, ROLES, missingParam, normalizeKnowns, normalizeSteps } from "./tools";
 
 export interface FrameProposal {
   title: string;
@@ -38,6 +38,8 @@ export function parseFrame(raw: unknown): { ok: true; frame: FrameProposal } | {
       }
     }
     for (const role of Object.keys(st.inputs)) if (!ROLES[st.op].includes(role)) delete st.inputs[role];
+    const lacks = missingParam(st);
+    if (lacks) return { ok: false, reason: `Step "${st.id}" needs ${lacks}.` };
     ids.add(st.id);
   }
   const missing = (Array.isArray(r.missing) ? r.missing : []).map((m) => str(m, 120)).filter(Boolean).slice(0, 10);

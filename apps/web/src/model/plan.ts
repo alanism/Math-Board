@@ -106,3 +106,17 @@ export function sameNumber(user: string, engineValue: string): boolean | null {
   if (!a || !b) return null;
   return a[0] * b[1] === b[0] * a[1];
 }
+
+const asWritten = (t: string) =>
+  t.replace(/\s*\(about [^)]*\)/g, "").replace(/−/g, "-").replace(/\^(\d)/g, (_, d: string) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]).replace(/[\s*·]/g, "");
+
+/** Is this the engine's answer? Numbers are compared exactly. An answer in words or letters
+ *  ("10x + 14", "x = 8 or x = −8") counts when it's written the same way, or lists the same
+ *  numbers; otherwise null, because another way of writing it may be just as right. */
+export function sameAnswer(user: string, engineValue: string): boolean | null {
+  const plain = sameNumber(user, engineValue);
+  if (plain !== null) return plain;
+  if (asWritten(user) === asWritten(engineValue)) return true;
+  const list = (t: string) => asWritten(t.replace(/\b(?:or|and)\b/g, ",")).split(",").map((x) => x.replace(/^[a-zA-Z]=/, "")).sort().join(",");
+  return /=/.test(engineValue) && list(user) === list(engineValue) ? true : null;
+}

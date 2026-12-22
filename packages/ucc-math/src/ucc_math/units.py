@@ -59,6 +59,9 @@ _TABLE: list[Unit] = [
     Unit("cup", "volume", F(2365882365, 10000000)),
     Unit("fl oz", "volume", F(295735295625, 10000000000)),
     Unit("gal", "volume", F(3785411784, 1000000)),
+    Unit("cm³", "volume", F(1)), Unit("m³", "volume", F(1000000)),
+    Unit("in³", "volume", F(254, 100) ** 3), Unit("ft³", "volume", F(3048, 100) ** 3),
+    Unit("yd³", "volume", F(9144, 100) ** 3),
     # time, base minute
     Unit("s", "time", F(1, 60)), Unit("min", "time", F(1)), Unit("h", "time", F(60)),
     Unit("day", "time", F(1440)), Unit("week", "time", F(10080)),
@@ -78,6 +81,12 @@ _ALIASES = {
     "cm2": "cm²", "m2": "m²", "in2": "in²", "ft2": "ft²", "yd2": "yd²",
     "sq cm": "cm²", "sq m": "m²", "sq in": "in²", "sq ft": "ft²", "sq yd": "yd²",
     "square feet": "ft²", "square metres": "m²", "square meters": "m²",
+    "cm3": "cm³", "m3": "m³", "in3": "in³", "ft3": "ft³", "yd3": "yd³",
+    "cubic centimetres": "cm³", "cubic centimeters": "cm³", "cubic cm": "cm³", "cubic metres": "m³",
+    "cubic meters": "m³", "cubic m": "m³", "cubic inches": "in³", "cubic in": "in³", "cubic feet": "ft³",
+    "cubic ft": "ft³", "cubic yards": "yd³", "cubic yd": "yd³",
+    "square centimetres": "cm²", "square centimeters": "cm²", "square cm": "cm²", "square inches": "in²",
+    "square yards": "yd²", "square foot": "ft²",
     "millilitre": "ml", "milliliter": "ml", "mL": "ml", "l": "L", "litre": "L", "liter": "L",
     "litres": "L", "liters": "L", "teaspoon": "tsp", "teaspoons": "tsp",
     "tablespoon": "tbsp", "tablespoons": "tbsp", "cups": "cup", "gallon": "gal", "gallons": "gal",
@@ -150,6 +159,21 @@ def parse_unit(raw: object) -> Unit:
 def square_of(unit: Unit) -> Unit | None:
     sym = _SQUARE_OF.get(unit.symbol)
     return _BY_SYMBOL[sym] if sym else None
+
+
+_CUBE_OF = {"cm": "cm³", "m": "m³", "in": "in³", "ft": "ft³", "yd": "yd³"}
+
+
+def cube_of(unit: Unit) -> Unit | None:
+    sym = _CUBE_OF.get(unit.symbol)
+    return _BY_SYMBOL[sym] if sym else None
+
+
+def edge_of(volume_unit: Unit) -> Unit | None:
+    for edge, cube in _CUBE_OF.items():
+        if cube == volume_unit.symbol:
+            return _BY_SYMBOL[edge]
+    return None
 
 
 def side_of(area_unit: Unit) -> Unit | None:

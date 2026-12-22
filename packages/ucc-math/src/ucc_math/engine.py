@@ -28,6 +28,7 @@ import re
 from . import __version__
 from .numbers import NumberError
 from .operations import OPERATIONS, OperationError, Outcome
+from .outcome import TextResult
 from .quantity import Quantity, QuantityError
 from .units import UnitError
 
@@ -160,13 +161,15 @@ def _evaluate(data: object, rev: object) -> dict:
                     used.append({"role": role, "ref": src, "label": lab, **q.as_json()})
             for name in text_params:
                 if name in params:
-                    limit = 160 if name in ("expr", "equation") else 24
+                    limit = 160 if name in ("expr", "equation") else 80 if name in ("at", "move") else 24
                     if not isinstance(params[name], str) or len(params[name]) > limit:
                         raise RequestError(f"Step {sid}: {name} must be short text.")
                     kwargs[name] = params[name]
             outcome = fn(**kwargs)
         except (OperationError, NumberError, UnitError, QuantityError) as err:
             return _fail(str(err), rev, sid)
+        except ArithmeticError:  # a corner no operation foresaw: still an answer, never a crash
+            return _fail("That can't be worked out with these numbers.", rev, sid)
         values[sid] = outcome.result
         labels[sid] = label
         steps_out.append({
@@ -228,6 +231,8 @@ def _resolve(ref: object, values: dict[str, Quantity], labels: dict[str, str]):
         key = ref[1:]
         if key not in values:
             raise RequestError(f"\"{key}\" hasn't been given or worked out yet.")
+        if isinstance(values[key], TextResult):
+            raise RequestError(f"\"{labels[key]}\" is {values[key].text()}, not one number, so a later step can't use it.")
         return values[key], (key, labels[key])
     if isinstance(ref, dict):
         return Quantity.parse(ref), (None, _label(ref, "value"))

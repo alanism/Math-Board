@@ -2,7 +2,7 @@
 // Domain (the issue), Concept (knowns and the unknown), Representation (the picture), Reasoning (the working).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { EnginePartial, StepOut, Waiting } from "../engine/protocol";
-import { sameNumber, shownResult, stateOf } from "../model/plan";
+import { sameAnswer, sameNumber, shownResult, stateOf } from "../model/plan";
 import { scrubbable } from "../model/scrub";
 import { FRAMES } from "../model/templates";
 import type { Known, Problem } from "../model/types";
@@ -143,7 +143,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
   };
   const canPush = Object.keys(handles).length > 0;
 
-  const verdict = p.yourAnswer && data ? sameNumber(p.yourAnswer, data.answer.value) : null;
+  const verdict = p.yourAnswer && data ? sameAnswer(p.yourAnswer, data.answer.value) : null;
   const amountId = (knownId: string) => `amount-${p.id}-${knownId}`;
   const fillIn = (knownId: string) => {
     const el = document.getElementById(amountId(knownId));
@@ -459,7 +459,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
         <div className="your-answer">
           <label>
             Your answer{" "}
-            <input value={p.yourAnswer ?? ""} onChange={(e) => onView({ yourAnswer: e.target.value })} placeholder={data ? `in ${data.answer.unit || "plain numbers"}` : ""} />
+            <input value={p.yourAnswer ?? ""} onChange={(e) => onView({ yourAnswer: e.target.value })} placeholder={data && sameNumber(data.answer.value, data.answer.value) !== null ? `in ${data.answer.unit || "plain numbers"}` : ""} />
           </label>
           {verdict === true && (
             <span className="ok cheer">
@@ -471,6 +471,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             </span>
           )}
           {verdict === false && <span className="no">not quite{reveal && data ? ` — the engine gets ${data.answer.display}` : ""}</span>}
+          {verdict === null && p.yourAnswer?.trim() && data && <span className="pending">{reveal ? `compare it with ${data.answer.display}` : "it may be right in another form: check my numbers to compare"}</span>}
         </div>
         <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : fresh?.steps.length ? `Worked out so far by ${fresh.engine} · exact arithmetic` : ""}</p>
         <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} onAttach={onAttach} autoStart={autoStart} onAutoStartDone={onAutoStartDone} onDrew={(sk) => { onSketch(sk); setDrawOpen(true); setFitKey((k) => k + 1); }} />

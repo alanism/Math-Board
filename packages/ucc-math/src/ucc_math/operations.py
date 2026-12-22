@@ -11,64 +11,16 @@ picture needs. Pictures are drawn only from these numbers.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from fractions import Fraction
 from math import ceil
 from typing import Callable
 
-from .numbers import approx_text, exact_text, friendly, part_words, times_words
+from .numbers import approx_text, friendly, part_words, times_words
+from .outcome import Outcome, OperationError, _countlike, _n, _same, _x, describe, singular
 from .quantity import Quantity, QuantityError, show
 from .units import NONE, Unit, by_symbol, parse_unit, rate_of, side_of, square_of
-from . import expressions as _expr
-
-
-class OperationError(ValueError):
-    pass
-
-
-@dataclass
-class Outcome:
-    result: Quantity
-    say: list[str]
-    math: list[str]
-    kind: str
-    picture: dict = field(default_factory=dict)
-
-
-def _n(q: Quantity) -> str:
-    return q.text()
-
-
-def _x(value: Fraction) -> str:
-    return exact_text(value)
-
-
-def _same(a: Quantity, b: Quantity, why: str) -> Quantity:
-    try:
-        return b.to(a.unit)
-    except QuantityError as err:
-        raise OperationError(f"{why}: {err}") from None
-
-
-def describe(unit: Unit) -> str:
-    from .quantity import describe_dim
-    return describe_dim(unit)
-
-
-def singular(noun: str) -> str:
-    """'boxes' → 'box', 'cans' → 'can', 'berries' → 'berry', 'glass' stays 'glass'."""
-    low = noun.lower()
-    if low.endswith(("ses", "xes", "zes", "ches", "shes")) and len(noun) > 4:
-        return noun[:-2]
-    if low.endswith("ies") and len(noun) > 4:
-        return noun[:-3] + "y"
-    if low.endswith("s") and not low.endswith("ss") and len(noun) > 2:
-        return noun[:-1]
-    return noun
-
-
-def _countlike(q: Quantity) -> bool:
-    return q.unit.dim in ("count", "none")
+from . import algebra, data, expressions as _expr, number_sense, shapes, surds
 
 
 # --- operations -------------------------------------------------------------
@@ -380,6 +332,9 @@ class FractionResult(Quantity):
 
 def arithmetic(expr: str = "", **_: object) -> Outcome:
     try:
+        tree = _expr.parse(expr)
+        if surds.needs_roots(tree):
+            return surds.outcome(tree, expr)
         value, say, math, as_fractions = _expr.arithmetic(expr)
     except _expr.ExpressionError as err:
         raise OperationError(str(err)) from None
@@ -418,4 +373,9 @@ OPERATIONS: dict[str, tuple[Callable[..., Outcome], tuple[str, ...], tuple[str, 
     # homework: worked from text, no knowns needed
     "arithmetic": (arithmetic, (), ("expr",)),
     "solve_linear": (solve_linear, (), ("equation",)),
+    # homework topics, one module each
+    **number_sense.OPERATIONS,
+    **algebra.OPERATIONS,
+    **shapes.OPERATIONS,
+    **data.OPERATIONS,
 }

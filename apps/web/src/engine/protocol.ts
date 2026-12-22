@@ -13,7 +13,38 @@ export type OpName =
   | "round_up_packs"
   | "convert"
   | "arithmetic"
-  | "solve_linear";
+  | "solve_linear"
+  // expressions and equations, from text
+  | "simplify"
+  | "factor"
+  | "complete_square"
+  | "evaluate_at"
+  | "solve_quadratic"
+  | "solve_inequality"
+  | "solve_system"
+  // number sense
+  | "compare"
+  | "round_to"
+  | "estimate"
+  | "root"
+  | "factors"
+  | "decimal_form"
+  | "distance"
+  // shapes and coordinates
+  | "triangle_area"
+  | "right_triangle"
+  | "circle"
+  | "box"
+  | "prism"
+  | "round_solid"
+  | "sphere"
+  | "slope"
+  | "move_point"
+  // data and chance
+  | "summary"
+  | "probability"
+  | "outcomes"
+  | "ratio_share";
 
 export interface QuantityIn {
   value: string;
@@ -39,7 +70,7 @@ export interface EngineRequest {
 }
 
 export interface QuantityOut {
-  value: string;
+  value: string; // an exact number, or for an answer that isn't one number its text: "10x + 14"
   unit: string;
   display: string;
 }

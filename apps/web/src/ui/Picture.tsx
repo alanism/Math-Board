@@ -7,8 +7,10 @@
 // dragging it changes the known (as if it were dragged in the table). The pushed bar follows
 // the hand at once, drawn from the known itself; everything the engine works out from it
 // (the answer's bar, the labels) follows when the engine has recalculated.
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 import type { Picture as PictureData, QuantityOut } from "../engine/protocol";
+import { MathPicture } from "./MathPicture";
+import { BLUE, Bar, Frame, GREEN, INK, MARK, PAD, PAPER, SOFT, Text, W } from "./pictureKit";
 import { nudged, scrubbable, stepsFor, type Scrubbable } from "../model/scrub";
 
 /** A known that feeds this picture, by the role it plays in the step. */
@@ -21,51 +23,8 @@ export interface Handle {
 export type Handles = Partial<Record<string, Handle>>;
 export type OnHandle = (knownId: string, value: string, undoable: boolean) => void;
 
-const W = 560;
-const PAD = 16;
-const INK = "var(--ll-ink)";
-const SOFT = "var(--ll-pencil)";
-const MARK = "var(--ll-marker)";
-const BLUE = "var(--ll-sky)";
-const GREEN = "var(--ll-grass)";
-const PAPER = "var(--ll-paper)";
-
 type Q = QuantityOut;
 const n = (q: Q | undefined) => (q ? Number(q.value) : 0);
-
-function Frame({ h, title, children }: { h: number; title: string; children: ReactNode }) {
-  return (
-    <svg viewBox={`0 0 ${W} ${h}`} role="img" aria-label={title} className="w-full h-auto" style={{ fontFamily: "var(--font-hand)" }}>
-      <defs>
-        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="6" stroke={SOFT} strokeWidth="1.4" />
-        </pattern>
-      </defs>
-      {children}
-    </svg>
-  );
-}
-
-function Bar({ x, y, w, h = 22, fill = BLUE, label, dashed }: { x: number; y: number; w: number; h?: number; fill?: string; label?: string; dashed?: boolean }) {
-  return (
-    <g>
-      <rect x={x} y={y} width={Math.max(w, 1)} height={h} fill={fill} stroke={INK} strokeWidth={1.4} strokeDasharray={dashed ? "4 3" : undefined} rx={1.5} />
-      {label && (
-        <text x={x + Math.max(w, 1) + 12} y={y + h / 2 + 5} fontSize="15" fill={INK}>
-          {label}
-        </text>
-      )}
-    </g>
-  );
-}
-
-function Text({ x, y, children, size = 15, fill = INK, anchor = "start" }: { x: number; y: number; children: ReactNode; size?: number; fill?: string; anchor?: "start" | "middle" | "end" }) {
-  return (
-    <text x={x} y={y} fontSize={size} fill={fill} textAnchor={anchor}>
-      {children}
-    </text>
-  );
-}
 
 /** How to split the start into equal pieces so the change is a whole number of pieces. */
 export function equalParts(original: number, change: number): number {
@@ -458,6 +417,6 @@ export function Picture({ data, reveal, title, handles, onHandle, base, legend }
       );
     }
     default:
-      return null;
+      return <MathPicture data={data} reveal={reveal} title={title} />;
   }
 }

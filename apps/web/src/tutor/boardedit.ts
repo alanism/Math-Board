@@ -6,7 +6,7 @@ import type { OpName } from "../engine/protocol";
 import type { Known, PlanStep, Problem } from "../model/types";
 import { ungrounded } from "./guard";
 import type { ToolDef } from "./meta";
-import { OPS, ROLES, SOURCE, normalizeKnowns, normalizeSteps } from "./tools";
+import { OPS, PARAM_FIELDS, ROLES, SOURCE, missingParam, normalizeKnowns, normalizeSteps } from "./tools";
 
 const ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const ALL_ROLES = [...new Set(Object.values(ROLES).flat())];
@@ -43,10 +43,7 @@ export const EDIT_BOARD: ToolDef = {
                 description: "set_step: one entry per role; ref is a known id or an earlier step id",
                 items: { type: "object", properties: { role: { type: "string", enum: ALL_ROLES }, ref: { type: "string" } }, required: ["role", "ref"] },
               },
-              pack: { type: "string" },
-              to: { type: "string" },
-              expr: { type: "string", description: "arithmetic steps: the expression as written" },
-              equation: { type: "string", description: "solve_linear steps: the equation as written" },
+              ...PARAM_FIELDS,
             },
             required: ["do"],
           },
@@ -144,8 +141,8 @@ export function applyBoardEdits(board: Board, actions: unknown, allowed: string[
           for (const ref of Array.isArray(v) ? v : [v]) if (!before.has(ref)) return void errors.push(`${where}: step "${id}" uses "${ref}", which isn't on the board before it`);
         }
         for (const role of Object.keys(st.inputs)) if (!ROLES[op].includes(role)) delete st.inputs[role];
-        if (op === "arithmetic" && !st.params?.expr) return void errors.push(`${where}: an arithmetic step needs expr`);
-        if (op === "solve_linear" && !st.params?.equation) return void errors.push(`${where}: a solve_linear step needs equation`);
+        const lacks = missingParam(st);
+        if (lacks) return void errors.push(`${where}: the ${op} step "${id}" needs ${lacks}`);
         const step: PlanStep = { ...st, id, label: st.label || id };
         steps = pos === -1 ? [...steps, step] : steps.map((x) => (x.id === id ? step : x));
         summary.push(`${pos === -1 ? "added" : "changed"} the step "${step.label}"`);

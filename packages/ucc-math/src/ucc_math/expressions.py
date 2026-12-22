@@ -30,14 +30,18 @@ _TIMES = "*×·xX"  # x only between numbers: "3 x 4"; a lone x elsewhere is a v
 _DIVIDE = "/÷:"
 _TOKEN = re.compile(
     r"\s*(?:"
-    r"(?P<mixed>\d+\s+\d+\s*/\s*\d+)(?![\d.])"  # 1 1/2
-    r"|(?P<frac>\d+/\d+)(?![\d.])"  # 3/4 written as one: a fraction, not a division
+    r"(?P<mixed>\d+\s+\d+\s*/\s*\d+)(?![\d.]|\s*\^)"  # 1 1/2
+    r"|(?P<frac>\d+/\d+)(?![\d.]|\s*\^)"  # 3/4 written as one: a fraction, not a division (but 3/4^2 is 3 ÷ 4^2)
     r"|(?P<num>\d+(?:\.\d+)?|\.\d+)(?P<pct>\s*%)?"
     r"|(?P<of>of\b)"
+    r"|(?P<root>[√∛]|(?:sqrt|cbrt)(?=\s*\())"
     r"|(?P<var>[A-Za-z])"
     r"|(?P<op>[+\-−–*×·/÷:^=()\[\]])"
     r")"
 )
+
+
+_WHOLE = re.compile(r"\s*(?:(?P<num>\d+(?:\.\d+)?|\.\d+)(?P<pct>\s*%)?)(?P<mixed>(?!))?(?P<frac>(?!))?")
 
 
 @dataclass
@@ -48,14 +52,26 @@ class Tok:
     frac: bool = False  # written as a fraction or mixed number
 
 
+_RAISED = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+
+
+def plain_powers(text: str) -> str:
+    """x² and 10⁻⁴, as typed on many worksheets, become x^2 and 10^-4."""
+    return re.sub("[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+", lambda m: "^" + m.group().translate(_RAISED), text)
+
+
 def tokens(text: str, allow_var: bool) -> list[Tok]:
     if len(text) > MAX_TEXT:
         raise ExpressionError("That's longer than one worksheet problem.")
     out: list[Tok] = []
     pos = 0
-    text = text.strip()
+    text = plain_powers(text.strip())
     while pos < len(text):
-        m = _TOKEN.match(text, pos)
+        # 8^4/3 is 8^4 ÷ 3, and √9/16 is √9 ÷ 16: only brackets put the whole fraction inside.
+        tight = bool(out) and (out[-1].text == "^" or out[-1].kind == "root")
+        if tight and re.match(r"\s*\d+\s+\d+\s*/\s*\d+", text[pos:]):
+            raise ExpressionError("Put brackets around a mixed number there, like 4^(1 1/2).")
+        m = (tight and _WHOLE.match(text, pos)) or _TOKEN.match(text, pos)
         if not m or m.end() == pos:
             bad = text[pos:].strip()[:1]
             raise ExpressionError(f"I can't read \"{bad}\" in that.")
@@ -80,12 +96,16 @@ def tokens(text: str, allow_var: bool) -> list[Tok]:
                 out.append(Tok("num", raw + "%", v / 100))
             else:
                 out.append(Tok("num", raw, v))
+        elif m.group("root"):
+            out.append(Tok("root", "3" if m.group("root") in ("∛", "cbrt") else "2"))
         elif m.group("of"):
             out.append(Tok("op", "×"))
         elif m.group("var"):
             ch = m.group("var")
             # "3 x 4": an x between two numbers is a times sign
-            if ch in "xX" and out and (out[-1].kind == "num" or out[-1].text == ")") and _next_is_number(text, pos):
+            # (but 5x(x + 2), written close up, is five x's times a bracket)
+            close_up = allow_var and text[pos:pos + 1] == "(" and not text[m.start():m.end()].startswith(" ")
+            if ch in "xX" and out and (out[-1].kind == "num" or out[-1].text == ")") and _next_is_number(text, pos) and not close_up:
                 out.append(Tok("op", "×"))
             elif not allow_var:
                 raise ExpressionError(f"\"{ch}\" is a letter; this is for plain numbers. Use an equation to solve for it.")
@@ -107,7 +127,7 @@ def _next_is_number(text: str, pos: int) -> bool:
 # ---- parsing: + - then × ÷ then signs, powers and brackets ------------------------------
 @dataclass
 class Node:
-    op: str  # num, var, neg, + - × ÷ ^
+    op: str  # num, var, neg, + - × ÷ ^, root (text "2" or "3" says which)
     value: Fraction | None = None
     text: str = ""
     frac: bool = False
@@ -147,7 +167,7 @@ class Parser:
             if tok and tok.kind == "op" and tok.text in "×÷":
                 self.i += 1
                 node = Node(tok.text, left=node, right=self.unary())
-            elif tok and (tok.kind in ("var", "num") or tok.text == "("):
+            elif tok and (tok.kind in ("var", "num", "root") or tok.text == "("):
                 node = Node("×", left=node, right=self.unary())  # 3x, 2(x - 1), (a)(b)
             else:
                 return node
@@ -174,6 +194,9 @@ class Parser:
             return Node("num", value=tok.value, text=tok.text, frac=tok.frac)
         if tok.kind == "var":
             return Node("var", text=tok.text)
+        if tok.kind == "root":
+            nxt = self.peek()
+            return Node("root", text=tok.text, left=self.unary() if nxt and nxt.text == "-" else self.atom())
         if tok.text == "(":
             node = self.expr()
             self.take(")")
@@ -237,13 +260,18 @@ def show(node: Node) -> str:
     if node.op == "neg":
         inner = show(node.left)  # type: ignore[arg-type]
         return f"−{inner}" if node.left.op in ("num", "var", "^") else f"−({inner})"  # type: ignore[union-attr]
+    if node.op == "root":
+        inner = show(node.left)  # type: ignore[arg-type]
+        return ("√" if node.text == "2" else "∛") + (inner if node.left.op in ("num", "var") and not node.left.frac else f"({inner})")  # type: ignore[union-attr]
     rank = {"+": 1, "-": 1, "×": 2, "÷": 2, "^": 3}
     l, r = show(node.left), show(node.right)  # type: ignore[arg-type]
     if node.op == "^" and (node.left.op in ("neg", "^") or node.left.frac):
         l = f"({l})"
     elif node.left.op in rank and rank[node.left.op] < rank[node.op]:  # type: ignore[union-attr]
         l = f"({l})"
-    if node.right.op in rank and (rank[node.right.op] < rank[node.op] or (rank[node.right.op] == rank[node.op] and node.op in "-÷")):  # type: ignore[union-attr]
+    if node.op == "^" and (node.right.frac or node.right.op == "neg" and _has_frac(node.right)):  # type: ignore[union-attr]
+        r = f"({r})"
+    elif node.right.op in rank and (rank[node.right.op] < rank[node.op] or (rank[node.right.op] == rank[node.op] and node.op in "-÷")):  # type: ignore[union-attr]
         r = f"({r})"
     return f"{l} {_SIGN[node.op]} {r}"
 
@@ -276,9 +304,9 @@ def _mixed_literals(n: Node | None) -> list[Node]:
     return own + _mixed_literals(n.left) + _mixed_literals(n.right)
 
 
-def arithmetic(text: str) -> tuple[Fraction, list[str], list[str], bool]:
+def arithmetic(text: str | Node) -> tuple[Fraction, list[str], list[str], bool]:
     """Value of an expression, with the working: what to do first, then next."""
-    tree = parse(text)
+    tree = parse(text) if isinstance(text, str) else text
     as_fractions = _has_frac(tree)
     lines: list[tuple[str, str]] = []
 
@@ -343,6 +371,8 @@ class Lin:
 
 
 def _lin(n: Node, var: str) -> Lin:
+    if n.op == "root":
+        raise ExpressionError("A root makes this more than a straight-line equation.")
     if n.op == "num":
         return Lin(Fraction(0), n.value)  # type: ignore[arg-type]
     if n.op == "var":

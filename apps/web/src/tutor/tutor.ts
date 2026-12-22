@@ -5,7 +5,7 @@ import type { EngineOk, EngineRequest, EngineResponse } from "../engine/protocol
 import { toRequest } from "../model/plan";
 import type { Problem } from "../model/types";
 import { applyFrame, parseFrame, type FrameProposal } from "./frame";
-import { allowedFrom, guard, requestNumbers, ungrounded } from "./guard";
+import { allowedFrom, answerNumbers, guard, requestNumbers, ungrounded } from "./guard";
 import type { ChatMessage, ChatReply, ChatRequest } from "./meta";
 import { contextBlock, developerPrompt, type Share, type TutorMode } from "./prompt";
 import { CALCULATE, DRAW_ON_BOARD, PROPOSE_FRAME, normalizeKnowns, normalizeSteps } from "./tools";
@@ -85,7 +85,7 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
     const calls = r.message.tool_calls ?? [];
     if (!calls.length) {
       const allowed = allowedFrom(...trusted);
-      const forbidden = mode === "hint" && engine ? engine.answer.value : undefined;
+      const forbidden = mode === "hint" && engine ? answerNumbers(engine.answer.value, allowed) : undefined;
       const teaching = mode === "hint" || mode === "frame" || mode === "draw"; // tiny made-up cases are allowed
       const g = guard(r.message.content ?? "", allowed, forbidden, teaching ? 12 : 3);
       // An empty answer (often the model's reasoning used up its budget) is said, not shown blank.
