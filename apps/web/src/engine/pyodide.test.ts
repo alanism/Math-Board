@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadPyodide, type PyodideInterface } from "pyodide";
 import { toRequest } from "../model/plan";
 import { FRAMES, fromFrame } from "../model/templates";
-import type { EngineResponse } from "./protocol";
+import { isPartial, type EngineResponse } from "./protocol";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const publicDir = join(here, "../../public");
@@ -67,6 +67,17 @@ describe("ucc-math in Pyodide", () => {
     expect(answer("margin")).toBe("40%");
     expect(answer("ad-compare")).toBe("$2.50");
     expect(answer("reading")).toBe("15");
+  });
+
+  it("a blank holds up only the steps that need it", () => {
+    const paint = fromFrame(FRAMES.find((f) => f.id === "paint")!);
+    const blank = { ...paint, knowns: paint.knowns.map((k) => (k.id === "can" ? { ...k, value: "" } : k)) };
+    const out = run(JSON.stringify(toRequest(blank)));
+    expect(isPartial(out)).toBe(true);
+    if (!isPartial(out)) return;
+    expect(out.steps.map((s) => s.id)).toEqual(["walls", "paintable", "cover"]);
+    expect(out.waiting.map((w) => [w.id, w.needs])).toEqual([["answer", ["can"]]]);
+    expect(out.needs.map((n) => [n.id, n.problem])).toEqual([["can", null]]);
   });
 
   it("rejects what it cannot do, with a reason", () => {

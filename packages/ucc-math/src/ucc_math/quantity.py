@@ -44,7 +44,16 @@ class Quantity:
         return {"value": exact_text(self.value), "unit": self.unit.symbol, "display": self.text()}
 
 
+_SINGULAR = {"gal": "gallon", "h": "hour", "min": "minute", "s": "second", "lb": "pound", "mi": "mile",
+             "L": "litre", "day": "day", "week": "week", "kg": "kg", "g": "g", "ft": "foot", "m": "metre",
+             "km": "km", "oz": "ounce", "ft²": "square foot", "m²": "square metre", "cup": "cup"}
+
+
 def show(value: Fraction, unit: Unit) -> str:
+    if unit.dim == "rate":
+        top = show(value, unit.num) if unit.num.money_prefix else f"{friendly(value)} {unit.num_text or unit.num.symbol}"  # type: ignore[union-attr,arg-type]
+        bottom = unit.den_text or unit.den.symbol  # type: ignore[union-attr]
+        return f"{top} per {_SINGULAR.get(bottom, _SINGULAR.get(unit.den.symbol, bottom))}"  # type: ignore[union-attr]
     if unit.money_prefix:
         sign = "-" if value < 0 else ""
         cents = abs(value) * 100
@@ -68,5 +77,6 @@ def describe_dim(unit: Unit) -> str:
     names = {
         "mass": "a weight", "length": "a length", "area": "an area", "volume": "a volume",
         "time": "a time", "money": "an amount of money", "count": "a count", "none": "a plain number",
+        "rate": "a rate",
     }
     return f"{names[unit.dim]} ({unit.symbol})" if unit.symbol else names[unit.dim]

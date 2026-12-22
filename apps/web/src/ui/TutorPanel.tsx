@@ -14,6 +14,7 @@ import { VoicePanel } from "./VoicePanel";
 import { drawingSvg, snapshotPng, standaloneSvg } from "../tutor/boardview";
 import { UNKNOWN_REF, EMPTY_SKETCH, type Sketch } from "../model/sketch";
 import { readPending, type OnAttach } from "./Attachments";
+import { useEdition } from "../edition/edition";
 
 const history = new Map<string, TutorTurn[]>(); // this session's conversation, per problem
 
@@ -37,6 +38,9 @@ export interface AutoStart {
 }
 
 export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onKeep, onDrew, onAttach, autoStart, onAutoStartDone }: TutorPanelProps) {
+  const edition = useEdition();
+  const canType = edition.canType(settings);
+  const canTalk = edition.canTalk(settings);
   const [share, setShare] = useState<Share>({ issue: true, knowns: true, drawing: false, files: true });
   const [voiceNow, setVoiceNow] = useState(false); // start the call once, after the photos are read
   const [question, setQuestion] = useState("");
@@ -58,7 +62,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
     onAutoStartDone?.();
     void (async () => {
       let ready = p;
-      if (settings.metaKey && (p.attachments ?? []).some((a) => a.kind === "image" && !a.reading)) {
+      if (canType && (p.attachments ?? []).some((a) => a.kind === "image" && !a.reading)) {
         setBusy("read");
         try {
           const read = await readPending(p.attachments ?? [], settings, onAttach);
@@ -68,18 +72,20 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
         }
         setBusy(null);
       }
-      if (autoStart.voice && settings.elevenKey) setVoiceNow(true);
-      else if (settings.metaKey) void ask(autoStart.mode, ready);
+      if (autoStart.voice && canTalk) setVoiceNow(true);
+      else if (canType) void ask(autoStart.mode, ready);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart]);
 
-  if (!settings.metaKey) {
+  if (!canType) {
     return (
       <div className="tutor tutor-off">
-        <p>
-          <strong>{mascotOf(settings.mascot).name}:</strong> <button type="button" className="linkish" onClick={onOpenKeys}>add your Meta key</button> to ask for help framing, hints in your own words, or a check with explanations.
-        </p>
+        {edition.typeSetup && (
+          <p>
+            <strong>{mascotOf(settings.mascot).name}:</strong> <button type="button" className="linkish" onClick={onOpenKeys}>{edition.typeSetup}</button> to ask for help framing, hints in your own words, or a check with explanations.
+          </p>
+        )}
         {voice}
       </div>
     );

@@ -50,7 +50,8 @@ export function applyFrame(p: Problem, f: FrameProposal): Partial<Problem> {
   return {
     title: f.title || p.title,
     want: f.want,
-    knowns: [...f.knowns, ...missingKnowns],
+    // What the user's words give is the original; a number not given yet is filled in later.
+    knowns: [...f.knowns.map((k) => ({ ...k, original: k.value })), ...missingKnowns.map((k) => ({ ...k, original: "" }))],
     steps: f.steps,
     kindId: "tutor",
     revealed: false,

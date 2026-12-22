@@ -49,34 +49,23 @@ def parse_number(raw: object) -> Fraction:
     raise NumberError(f"\"{raw}\" isn't a number I can read. Try 300, 1.5 or 3/2.")
 
 
-def _terminates(value: Fraction) -> bool:
-    den = value.denominator
-    for p in (2, 5):
-        while den % p == 0:
-            den //= p
-    return den == 1
+def _short_decimal(value: Fraction, places: int) -> str | None:
+    """Return the complete decimal if it fits, otherwise let the caller use a fraction."""
+    sign = "-" if value < 0 else ""
+    whole, rest = divmod(abs(value.numerator), value.denominator)
+    digits = []
+    while rest and len(digits) < places:
+        digit, rest = divmod(rest * 10, value.denominator)
+        digits.append(str(digit))
+    if rest:
+        return None
+    decimal = "." + "".join(digits) if digits else ""
+    return f"{sign}{whole}{decimal}"
 
 
 def exact_text(value: Fraction) -> str:
-    """Exact machine form: integer, terminating decimal, or a/b."""
-    if value.denominator == 1:
-        return str(value.numerator)
-    if _terminates(value):
-        return _decimal_text(value)
-    return f"{value.numerator}/{value.denominator}"
-
-
-def _decimal_text(value: Fraction) -> str:
-    sign = "-" if value < 0 else ""
-    value = abs(value)
-    whole, rest = divmod(value.numerator, value.denominator)
-    digits = []
-    # Terminating, so this loop ends; MAX_DIGITS bounds it anyway.
-    while rest and len(digits) < 60:
-        rest *= 10
-        d, rest = divmod(rest, value.denominator)
-        digits.append(str(d))
-    return f"{sign}{whole}." + "".join(digits) if digits else f"{sign}{whole}"
+    """Exact machine form: integer, short terminating decimal, or a/b."""
+    return _short_decimal(value, 60) or str(value)
 
 
 def approx_text(value: Fraction, places: int = 3) -> str:
@@ -103,8 +92,12 @@ def friendly(value: Fraction) -> str:
     """Human form: 450, 1.5, 1 1/2-style mixed numbers, or a fraction with an approximation."""
     if value.denominator == 1:
         return group_thousands(str(value.numerator))
-    if _terminates(value) and len(_decimal_text(value)) <= 12:
-        return group_thousands(_decimal_text(value))
+    decimal = _short_decimal(value, 10)
+    if decimal is not None and len(decimal) <= 12:
+        return group_thousands(decimal)
+    # A fraction nobody would write (2 38581/176022) helps no one: just say about how much.
+    if value.denominator > 1000:
+        return f"about {approx_text(value)}"
     whole, rest = divmod(abs(value.numerator), value.denominator)
     sign = "-" if value < 0 else ""
     if whole:

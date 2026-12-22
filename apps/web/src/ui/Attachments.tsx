@@ -7,6 +7,7 @@ import type { Attachment, Problem } from "../model/types";
 import { mascot as mascotOf, setActivity } from "../assistant/mascots";
 import { textModel, type AiSettings } from "../tutor/keys";
 import { chat } from "../tutor/meta";
+import { useEdition } from "../edition/edition";
 import { needsReading, readAttachment } from "../tutor/read";
 
 export type OnAttach = (fn: (list: Attachment[]) => Attachment[], undoable: boolean) => void;
@@ -43,6 +44,8 @@ export function Attachments({ problem: p, settings, onAttach, children }: { prob
   const [view, setView] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const m = mascotOf(settings.mascot);
+  const edition = useEdition();
+  const canRead = edition.canType(settings);
   const atts = p.attachments ?? [];
 
   const add = async (files: File[]) => {
@@ -61,7 +64,7 @@ export function Attachments({ problem: p, settings, onAttach, children }: { prob
       const { dropped } = addAttachments(atts, made);
       onAttach((list) => addAttachments(list, made).list, true);
       if (dropped) setError(`A problem holds up to ${MAX_ATTACHMENTS} photos and pages; ${dropped} weren't added.`);
-      if (settings.metaKey && made.some(needsReading)) {
+      if (canRead && made.some(needsReading)) {
         setBusy(`${m.name} is reading ${made.filter(needsReading).length === 1 ? "it" : `${made.filter(needsReading).length} pages`}…`);
         try {
           await readPending(made, settings, onAttach);
@@ -120,7 +123,7 @@ export function Attachments({ problem: p, settings, onAttach, children }: { prob
               </button>
               <span className="attach-name">{a.name}</span>
               <span className="attach-state">
-                {a.kind === "text" ? "text" : a.reading ? `read by ${m.name}` : settings.metaKey ? "not read yet" : "add a Meta key to read it"}
+                {a.kind === "text" ? "text" : a.reading ? `read by ${m.name}` : canRead ? "not read yet" : edition.typeSetup ? `${edition.typeSetup} to read it` : "photo"}
               </span>
             </li>
           ))}
@@ -130,7 +133,7 @@ export function Attachments({ problem: p, settings, onAttach, children }: { prob
         <AttachmentView
           a={shown}
           name={m.name}
-          canRead={!!settings.metaKey}
+          canRead={canRead}
           onClose={() => setView(null)}
           onReading={(text) => onAttach((list) => list.map((x) => (x.id === shown.id ? { ...x, reading: text } : x)), false)}
           onReadAgain={async () => {

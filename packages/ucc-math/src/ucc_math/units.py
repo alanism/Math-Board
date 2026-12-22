@@ -3,9 +3,15 @@
 A unit has a dimension (mass, length, area, volume, time, money, count or none)
 and an exact factor to the base unit of that dimension. Words the engine does not
 know ("servings", "people", "coats") become count units, so everyday nouns work.
+
+A rate is one unit per another: "miles per gallon", "$/gal", "$ an hour", "mpg". It keeps
+both parts, so 680 miles shared by 28 miles per gallon is 24 2/7 gallons, and 24 2/7 gallons
+at $3.89 per gallon is $94.47.
 """
 
 from __future__ import annotations
+
+import re
 
 from dataclasses import dataclass
 from fractions import Fraction
@@ -17,8 +23,15 @@ class Unit:
     dim: str  # mass, length, area, volume, time, money, count, none
     factor: Fraction  # value_in_base = value * factor
     money_prefix: bool = False
+    num: "Unit | None" = None  # a rate's top: miles in miles per gallon
+    den: "Unit | None" = None  # a rate's bottom: gallon
+    num_text: str = ""  # how the user wrote each part, for showing it back
+    den_text: str = ""
 
     def compatible(self, other: "Unit") -> bool:
+        if self.dim == "rate" or other.dim == "rate":
+            return (self.dim == other.dim and self.num.compatible(other.num)  # type: ignore[union-attr]
+                    and self.den.compatible(other.den))  # type: ignore[union-attr]
         if self.dim == "count" and other.dim == "count":
             return True
         return self.dim == other.dim
@@ -34,6 +47,7 @@ _TABLE: list[Unit] = [
     Unit("mm", "length", F(1, 10)), Unit("cm", "length", F(1)), Unit("m", "length", F(100)),
     Unit("km", "length", F(100000)), Unit("in", "length", F(254, 100)),
     Unit("ft", "length", F(3048, 100)), Unit("yd", "length", F(9144, 100)),
+    Unit("mi", "length", F(1609344, 10)),
     # area, base cm²
     Unit("cm²", "area", F(1)), Unit("m²", "area", F(10000)),
     Unit("in²", "area", F(254, 100) ** 2), Unit("ft²", "area", F(3048, 100) ** 2),
@@ -60,7 +74,7 @@ _ALIASES = {
     "millimetre": "mm", "millimeter": "mm", "centimetre": "cm", "centimeter": "cm",
     "metre": "m", "meter": "m", "metres": "m", "meters": "m", "kilometre": "km",
     "kilometer": "km", "inch": "in", "inches": "in", "foot": "ft", "feet": "ft",
-    "yard": "yd", "yards": "yd",
+    "yard": "yd", "yards": "yd", "mile": "mi", "miles": "mi",
     "cm2": "cm²", "m2": "m²", "in2": "in²", "ft2": "ft²", "yd2": "yd²",
     "sq cm": "cm²", "sq m": "m²", "sq in": "in²", "sq ft": "ft²", "sq yd": "yd²",
     "square feet": "ft²", "square metres": "m²", "square meters": "m²",
@@ -83,6 +97,32 @@ class UnitError(ValueError):
     pass
 
 
+_RATE_ALIASES = {"mpg": ("miles", "gallon"), "mph": ("miles", "hour"), "kph": ("km", "hour"), "km/h": ("km", "hour")}
+_RATE = re.compile(r"^(.+?)\s*(?:/|\s+per\s+|\s+an?\s+|\s+each\s+)\s*(.+)$", re.IGNORECASE)
+
+
+def _rate(text: str) -> Unit | None:
+    """ "miles per gallon", "$/gal", "$ an hour", "mpg" as a rate; None if it isn't one."""
+    parts = _RATE_ALIASES.get(text.lower())
+    if not parts:
+        m = _RATE.match(text)
+        if not m:
+            return None
+        parts = (m.group(1).strip(), m.group(2).strip())
+    top_text, bottom_text = parts
+    top, bottom = parse_unit(top_text), parse_unit(bottom_text)
+    if top.dim == "rate" or bottom.dim == "rate" or bottom.dim == "none":
+        raise UnitError(f"\"{text}\" isn't a rate I can use.")
+    return Unit(f"{top.symbol}/{bottom.symbol}", "rate", top.factor / bottom.factor, top.money_prefix,
+                num=top, den=bottom, num_text=top_text, den_text=bottom_text)
+
+
+def rate_of(top: Unit, bottom: Unit) -> Unit:
+    """The rate one quantity makes per another: $ for each gallon."""
+    return Unit(f"{top.symbol}/{bottom.symbol}", "rate", top.factor / bottom.factor, top.money_prefix,
+                num=top, den=bottom, num_text=top.symbol, den_text=bottom.symbol)
+
+
 def parse_unit(raw: object) -> Unit:
     if raw is None:
         return NONE
@@ -91,6 +131,10 @@ def parse_unit(raw: object) -> Unit:
     text = " ".join(raw.split())
     if len(text) > MAX_UNIT_CHARS:
         raise UnitError("That unit name is too long.")
+    if text not in _BY_SYMBOL and not _ALIASES.get(text) and not _ALIASES.get(text.lower()):
+        rate = _rate(text)
+        if rate:
+            return rate
     if text in _BY_SYMBOL:
         return _BY_SYMBOL[text]
     key = _ALIASES.get(text) or _ALIASES.get(text.lower())

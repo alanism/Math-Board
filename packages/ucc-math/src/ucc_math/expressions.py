@@ -104,7 +104,7 @@ def _next_is_number(text: str, pos: int) -> bool:
     return bool(re.match(r"\s*[\d.(]", text[pos:]))
 
 
-# ---- parsing: + - then × ÷ then ^ then signs and brackets ------------------------------
+# ---- parsing: + - then × ÷ then signs, powers and brackets ------------------------------
 @dataclass
 class Node:
     op: str  # num, var, neg, + - × ÷ ^
@@ -141,23 +141,23 @@ class Parser:
         return node
 
     def term(self) -> Node:
-        node = self.power()
+        node = self.unary()
         while True:
             tok = self.peek()
             if tok and tok.kind == "op" and tok.text in "×÷":
                 self.i += 1
-                node = Node(tok.text, left=node, right=self.power())
+                node = Node(tok.text, left=node, right=self.unary())
             elif tok and (tok.kind in ("var", "num") or tok.text == "("):
-                node = Node("×", left=node, right=self.power())  # 3x, 2(x - 1), (a)(b)
+                node = Node("×", left=node, right=self.unary())  # 3x, 2(x - 1), (a)(b)
             else:
                 return node
 
     def power(self) -> Node:
-        base = self.unary()
+        base = self.atom()
         tok = self.peek()
         if tok and tok.text == "^":
             self.i += 1
-            return Node("^", left=base, right=self.power())
+            return Node("^", left=base, right=self.unary())
         return base
 
     def unary(self) -> Node:
@@ -166,7 +166,7 @@ class Parser:
             self.i += 1
             inner = self.unary()
             return inner if tok.text == "+" else Node("neg", left=inner)
-        return self.atom()
+        return self.power()
 
     def atom(self) -> Node:
         tok = self.take()
@@ -203,7 +203,7 @@ def _power(base: Fraction, exp: Fraction) -> Fraction:
     return _check(base ** int(exp))
 
 
-_VERB = {"+": "add", "-": "subtract", "×": "multiply", "÷": "divide", "^": "work out the power"}
+_VERB = {"+": "add", "-": "subtract", "×": "multiply", "÷": "divide", "^": "work out the power", "neg": "change the sign"}
 _SIGN = {"+": "+", "-": "−", "×": "×", "÷": "÷", "^": "^"}
 
 
@@ -239,7 +239,9 @@ def show(node: Node) -> str:
         return f"−{inner}" if node.left.op in ("num", "var", "^") else f"−({inner})"  # type: ignore[union-attr]
     rank = {"+": 1, "-": 1, "×": 2, "÷": 2, "^": 3}
     l, r = show(node.left), show(node.right)  # type: ignore[arg-type]
-    if node.left.op in rank and rank[node.left.op] < rank[node.op]:  # type: ignore[union-attr]
+    if node.op == "^" and (node.left.op in ("neg", "^") or node.left.frac):
+        l = f"({l})"
+    elif node.left.op in rank and rank[node.left.op] < rank[node.op]:  # type: ignore[union-attr]
         l = f"({l})"
     if node.right.op in rank and (rank[node.right.op] < rank[node.op] or (rank[node.right.op] == rank[node.op] and node.op in "-÷")):  # type: ignore[union-attr]
         r = f"({r})"
@@ -284,7 +286,11 @@ def arithmetic(text: str) -> tuple[Fraction, list[str], list[str], bool]:
         if n.op == "num":
             return n.value  # type: ignore[return-value]
         if n.op == "neg":
-            return -ev(n.left)  # type: ignore[arg-type]
+            inner = ev(n.left)  # type: ignore[arg-type]
+            if n.left.op != "num":
+                fmt = f if as_fractions else x
+                lines.append(("neg", f"−({fmt(inner)}) = {fmt(-inner)}"))
+            return -inner
         a, b = ev(n.left), ev(n.right)  # type: ignore[arg-type]
         if n.op == "+":
             v = a + b
@@ -299,7 +305,16 @@ def arithmetic(text: str) -> tuple[Fraction, list[str], list[str], bool]:
         else:
             v = _power(a, b)
         v = _check(v)
-        line = _fraction_line(n.op, a, b, v) if as_fractions else f"{x(a)} {_SIGN[n.op]} {x(b)} = {x(v)}"
+        if n.op == "^":
+            fmt = f if as_fractions else x
+            base = fmt(a)
+            if a < 0 or "/" in base:
+                base = f"({base})"
+            line = f"{base} ^ {fmt(b)} = {fmt(v)}"
+        elif as_fractions:
+            line = _fraction_line(n.op, a, b, v)
+        else:
+            line = f"{x(a)} {_SIGN[n.op]} {x(b)} = {x(v)}"
         lines.append((n.op, line))
         return v
 

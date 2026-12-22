@@ -15,8 +15,8 @@ export const OPS: Record<OpName, string> = {
   add: "add(parts, parts, …): total; give one 'parts' input per piece",
   subtract: "subtract(whole, part): what is left",
   rectangle_area: "rectangle_area(length, width)",
-  times: "times(count, each): equal groups",
-  share: "share(total, by): per one, or how many times one fits in the other",
+  times: "times(count, each): equal groups, or an amount at a rate (24 gallons at '$ per gallon' 3.89 → dollars)",
+  share: "share(total, by): per one; how many times one fits; with a rate, how much it takes (680 miles by 'miles per gallon' 28 → gallons); two different kinds make a rate ($45 by 12 gallons → $ per gallon)",
   round_up_packs: "round_up_packs(need, per_pack; pack = noun like 'cans'): whole packs to buy",
   convert: "convert(quantity; to = unit)",
   arithmetic: "arithmetic(; expr = the exercise exactly as written, e.g. '3/4 + 2/3', '2 + 3 × 4', '15% of 80'): exact value with school working",
@@ -49,10 +49,13 @@ const known = {
     id: { type: "string", description: "short name, letters/digits/_ only, e.g. 'flour'" },
     label: { type: "string", description: "plain name, e.g. 'flour in the recipe'" },
     value: { type: "string", description: "exact number as text: '300', '2.5', '3/4'" },
-    unit: { type: "string", description: "unit or noun: g, kg, m, m², L, $, %, servings, people…" },
+    unit: { type: "string", description: "unit or noun: g, kg, m, miles, m², L, gallons, $, %, servings, people…, or a rate: 'miles per gallon', '$ per gallon', '$ an hour', 'slices per pizza'" },
   },
   required: ["id", "label", "value", "unit"],
 };
+
+// The user's own words that give a number, so the board can show where it came from.
+export const SOURCE = { type: "string", description: "the few words of the user's issue that give this number, copied exactly, e.g. '300 g of flour'" };
 
 const step = {
   type: "object",
@@ -110,7 +113,7 @@ export const PROPOSE_FRAME: ToolDef = {
       properties: {
         title: { type: "string" },
         want: { type: "string", description: "the unknown, in plain words" },
-        knowns: { type: "array", items: { ...known, properties: { ...known.properties, hint: { type: "string" } } } },
+        knowns: { type: "array", items: { ...known, properties: { ...known.properties, hint: { type: "string" }, source: SOURCE } } },
         steps: { type: "array", items: step, minItems: 1, maxItems: 12 },
         missing: { type: "array", items: { type: "string" }, description: "information the issue doesn't give" },
       },
@@ -128,7 +131,7 @@ export function normalizeKnowns(raw: unknown): Known[] {
   if (Array.isArray(raw)) {
     return raw.map((k) => {
       const o = (k ?? {}) as Record<string, unknown>;
-      return { id: s(o.id, 40), label: s(o.label, 80) || s(o.id, 40), value: s(o.value, 40), unit: s(o.unit, 24), hint: s(o.hint, 80) || undefined };
+      return { id: s(o.id, 40), label: s(o.label, 80) || s(o.id, 40), value: s(o.value, 40), unit: s(o.unit, 24), hint: s(o.hint, 80) || undefined, source: s(o.source, 200) || undefined };
     });
   }
   if (raw && typeof raw === "object") {

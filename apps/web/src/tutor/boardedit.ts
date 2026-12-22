@@ -6,7 +6,7 @@ import type { OpName } from "../engine/protocol";
 import type { Known, PlanStep, Problem } from "../model/types";
 import { ungrounded } from "./guard";
 import type { ToolDef } from "./meta";
-import { OPS, ROLES, normalizeKnowns, normalizeSteps } from "./tools";
+import { OPS, ROLES, SOURCE, normalizeKnowns, normalizeSteps } from "./tools";
 
 const ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const ALL_ROLES = [...new Set(Object.values(ROLES).flat())];
@@ -36,6 +36,7 @@ export const EDIT_BOARD: ToolDef = {
               value: { type: "string", description: "set_known: exact number as text" },
               unit: { type: "string", description: "set_known: unit or noun" },
               assumed: { type: "boolean", description: "set_known: true if this is your best guess, not something the user gave" },
+              source: { ...SOURCE, description: `set_known: ${SOURCE.description}` },
               op: { type: "string", enum: Object.keys(OPS), description: "set_step" },
               inputs: {
                 type: "array",
@@ -96,10 +97,11 @@ export function applyBoardEdits(board: Board, actions: unknown, allowed: string[
         if (steps.some((st) => st.id === id)) return void errors.push(`${where}: "${id}" is already a step's name`);
         const [k] = normalizeKnowns([a]);
         const old = knowns.find((x) => x.id === id);
-        const value = typeof a.value === "string" || typeof a.value === "number" ? String(a.value).slice(0, 40) : old?.value ?? "";
-        // Strict: on the board even a small number is a claim; only 0, 1 and everyday constants
-        // (12 months, 100 percent) pass without the user having said them.
-        const guessed = !!value.trim() && ungrounded([value], allowed, 1).length > 0;
+        const given = typeof a.value === "string" || typeof a.value === "number";
+        const value = given ? String(a.value).slice(0, 40) : old?.value ?? "";
+        // Strict: on the board even a small number is a claim; only 0, 1, 2 (a round trip, two
+        // coats, both sides) and everyday constants (12 months, 100 percent) pass unsaid.
+        const guessed = !!value.trim() && ungrounded([value], allowed, 2).length > 0;
         const next: Known = {
           id,
           label: (typeof a.label === "string" && a.label.trim() ? k.label : old?.label) || id,
@@ -107,7 +109,12 @@ export function applyBoardEdits(board: Board, actions: unknown, allowed: string[
           unit: typeof a.unit === "string" ? k.unit : old?.unit ?? "",
           hint: old?.hint,
           assumed: guessed || a.assumed === true || undefined,
+          // A number the companion puts on the board is what the problem gives: the original. A
+          // relabel leaves a what-if the user is trying as it is.
+          original: given || old?.original === undefined ? value : old.original,
+          source: (typeof a.source === "string" && a.source.trim() ? a.source.trim().slice(0, 200) : undefined) ?? (old && old.value === value ? old.source : undefined),
         };
+        if (!next.source) delete next.source;
         if (!next.assumed) delete next.assumed;
         knowns = old ? knowns.map((x) => (x.id === id ? next : x)) : [...knowns, next];
         const shown = `${next.label}${value ? ` = ${value}${next.unit ? ` ${next.unit}` : ""}` : ""}${next.assumed ? " (assumed: change it if you know better)" : ""}`;

@@ -86,6 +86,42 @@ export interface EngineFail {
   step?: string;
 }
 
-export type EngineResponse = EngineOk | EngineFail;
+/** A number the plan needs that is blank (problem: null) or can't be read yet (problem says why). */
+export interface Need {
+  id: string;
+  label: string;
+  problem: string | null;
+}
+
+/** A step held up by missing numbers: the known ids it is waiting for. */
+export interface Waiting {
+  id: string;
+  op: OpName;
+  label: string;
+  needs: string[];
+}
+
+/** Everything that could be worked out without the missing numbers. Not an answer, so ok is
+ *  false and error says what's still needed, for callers that only want a whole answer. */
+export interface EnginePartial {
+  ok: false;
+  partial: true;
+  engine: string;
+  rev: string | null;
+  error: string;
+  needs: Need[];
+  knowns: (QuantityOut & { id: string; label: string })[];
+  steps: StepOut[];
+  waiting: Waiting[];
+}
+
+export type EngineResponse = EngineOk | EngineFail | EnginePartial;
+
+/** A calculation the board can draw from: the whole of it, or as much as the numbers allow. */
+export type Worked = EngineOk | EnginePartial;
+
+export function isPartial(r: EngineResponse): r is EnginePartial {
+  return r.ok === false && "partial" in r && r.partial === true;
+}
 
 export const MAX_REQUEST_BYTES = 4096;

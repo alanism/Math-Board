@@ -1,5 +1,5 @@
 // Pure functions that turn a problem into an engine request and decide which result is current.
-import type { EngineRequest, EngineResponse, StepIn } from "../engine/protocol";
+import { isPartial, type EngineRequest, type EngineResponse, type StepIn, type Worked } from "../engine/protocol";
 import type { Problem, ProblemState } from "./types";
 
 export function revKey(p: Problem): string {
@@ -33,18 +33,43 @@ export function edit(p: Problem, change: Partial<Problem>): Problem {
   return { ...p, ...change, rev: p.rev + 1, updatedAt: Date.now() };
 }
 
-/** Apply a response only if it was computed for the inputs that are on screen now. */
+/** Apply a response only if it was computed for the inputs that are on screen now. A result for
+ *  an earlier revision (while someone drags a number, the engine is always a step behind) is
+ *  kept as the latest picture to show, but never counts as checked: stateOf compares revisions.
+ *  A partial result (some numbers still blank) is kept like a whole one: it is what can be drawn. */
 export function applyResponse(p: Problem, response: EngineResponse): Problem {
-  if (response.rev !== revKey(p)) return p; // stale: a newer edit happened while this was computing
-  if (response.ok) return { ...p, result: { rev: p.rev, data: response }, error: undefined };
+  const drawable = response.ok || isPartial(response);
+  if (response.rev !== revKey(p)) {
+    const rev = revOf(response.rev, p.id);
+    const newer = drawable && rev !== null && rev < p.rev && rev > (p.result?.rev ?? -Infinity);
+    return newer ? { ...p, result: { rev, data: response } } : p;
+  }
+  if (drawable) return { ...p, result: { rev: p.rev, data: response }, error: undefined };
   return { ...p, result: undefined, error: { rev: p.rev, message: response.error, step: response.step } };
+}
+
+function revOf(key: string | null, id: string): number | null {
+  if (!key?.startsWith(`${id}:`)) return null;
+  const n = Number(key.slice(id.length + 1));
+  return Number.isInteger(n) ? n : null;
 }
 
 export function stateOf(p: Problem): ProblemState {
   if (!p.steps.length) return { state: "empty" };
-  if (p.result && p.result.rev === p.rev) return { state: "verified", data: p.result.data };
+  if (p.result && p.result.rev === p.rev) {
+    const data = p.result.data;
+    return data.ok ? { state: "verified", data } : { state: "partial", data };
+  }
   if (p.error && p.error.rev === p.rev) return { state: "error", message: p.error.message, step: p.error.step };
   return { state: "pending" };
+}
+
+/** What to draw: the checked result (whole or partial), or while recalculating, the last one the engine made. */
+export function shownResult(p: Problem): { data: Worked; stale: boolean } | undefined {
+  const s = stateOf(p);
+  if (s.state === "verified" || s.state === "partial") return { data: s.data, stale: false };
+  if (s.state === "pending" && p.result) return { data: p.result.data, stale: true };
+  return undefined;
 }
 
 /** Results never travel across an import: they are recalculated from the inputs. */

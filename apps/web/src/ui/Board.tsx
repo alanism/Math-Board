@@ -1,12 +1,18 @@
 // The four cards of one problem:
 // Domain (the issue), Concept (knowns and the unknown), Representation (the picture), Reasoning (the working).
-import { useState, type CSSProperties, type ReactNode } from "react";
-import type { StepOut } from "../engine/protocol";
-import { sameNumber, stateOf } from "../model/plan";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { EnginePartial, StepOut, Waiting } from "../engine/protocol";
+import { sameNumber, shownResult, stateOf } from "../model/plan";
+import { scrubbable } from "../model/scrub";
 import { FRAMES } from "../model/templates";
 import type { Known, Problem } from "../model/types";
+import { alreadyKept, amountText, backToOriginal, isTrial, keepComparison, locate, makeOriginal, requestFor, trials, tryAgain } from "../model/whatif";
 import { EMPTY_SKETCH, reconcile, type Sketch } from "../model/sketch";
-import { Picture } from "./Picture";
+import { Picture, type Handles, type Legend } from "./Picture";
+import { KeptList, WhatIf } from "./WhatIf";
+import { Words, type Mark } from "./Words";
+import { useWorked } from "./useWorked";
+import { ScrubInput } from "./ScrubInput";
 import { Attachments, type OnAttach } from "./Attachments";
 import type { AutoStart } from "./TutorPanel";
 import { markDrawOn, playOnce } from "./motion";
@@ -40,7 +46,7 @@ function Card({ lane, children, aside, wide }: { lane: Lane; children: ReactNode
 
 export interface BoardProps {
   problem: Problem;
-  onEdit: (change: Partial<Problem>) => void; // input changes: bumps revision
+  onEdit: (change: Partial<Problem>, undoable?: boolean) => void; // input changes: bumps revision; a drag sends one undoable change, then the rest
   onView: (change: Partial<Problem>) => void; // view changes: no recalculation
   onSketch: (sketch: Sketch) => void; // drawing changes: undoable, no recalculation
   onKeep: (change: Partial<Problem>) => void; // kept notes: undoable, no recalculation
@@ -53,22 +59,99 @@ export interface BoardProps {
 
 export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, onOpenKeys, onAttach, autoStart, onAutoStartDone }: BoardProps) {
   const st = stateOf(p);
-  const data = st.state === "verified" ? st.data : undefined;
-  const [focusRef, setFocusRef] = useState<string | null>(null);
-  const [stepIndex, setStepIndex] = useState<number | null>(null);
+  const data = st.state === "verified" ? st.data : undefined; // checked against the inputs on screen
+  // Worked out for the inputs on screen: the whole answer, or as much as the filled-in numbers allow.
+  const fresh = st.state === "verified" || st.state === "partial" ? st.data : undefined;
+  const freshById = new Map((fresh?.steps ?? []).map((s) => [s.id, s]));
+  // What to draw: the checked result, or while the engine catches up with a drag, its last one.
+  const shown = shownResult(p);
+  // Some numbers still blank: what's needed, and which steps wait for them.
+  const partial: EnginePartial | undefined = shown && !shown.data.ok ? shown.data : undefined;
+  const needIds = new Set(partial?.needs.map((n) => n.id));
+  const waitingById = new Map((partial?.waiting ?? []).map((w) => [w.id, w]));
+  const [focusRef, setFocusRef] = useState<string | null>(null); // a number in the working, hovered or pinned
+  // A known pointed at in the table: by the mouse or Pencil, or by keyboard focus. Either one
+  // lights up the words that gave it; the hover wins while there is one.
+  const [rowHover, setRowHover] = useState<string | null>(null);
+  const [rowFocus, setRowFocus] = useState<string | null>(null);
+  const pointed = rowHover ?? focusRef ?? rowFocus;
+  const [stepId, setStepId] = useState<string | null>(null);
   const [symbols, setSymbols] = useState(false);
   const [fitKey, setFitKey] = useState(0);
+  // Your own drawing folds away until you want it; it stays open once there's ink on it.
+  const inked = (p.sketch?.strokes.length ?? 0) + (p.sketch?.labels.length ?? 0) > 0;
+  const [drawOpen, setDrawOpen] = useState(inked);
+  useEffect(() => {
+    if (inked) setDrawOpen(true);
+  }, [inked]);
+  const [pushed, setPushed] = useState(false); // the "drag a grip" note goes after the first push
   const frame = FRAMES.find((f) => f.id === p.kindId);
-  const steps = data?.steps ?? [];
-  const shownStep: StepOut | undefined = steps[stepIndex ?? steps.length - 1] ?? steps[steps.length - 1];
+  const steps = shown?.data.steps ?? [];
+  const shownStep: StepOut | undefined = steps.find((s) => s.id === stepId) ?? steps[steps.length - 1];
+  const shownAt = shownStep ? p.steps.findIndex((s) => s.id === shownStep.id) : -1;
   const multi = p.steps.length > 1;
   const reveal = !!p.revealed;
 
+  // A what-if: numbers on the board that aren't the ones the problem gives. The same plan is
+  // worked out from the original numbers too, so the two can be named and compared.
+  const tried = trials(p.knowns);
+  const original = useWorked(tried.length ? requestFor(p.id, "original", backToOriginal(p.knowns), p.steps) : null);
+  const legend: Legend | undefined =
+    tried.length === 1
+      ? { original: `original ${amountText(tried[0].original ?? "", tried[0].unit)}`, trying: `trying ${amountText(tried[0].value, tried[0].unit)}` }
+      : tried.length > 1
+        ? { original: "original numbers", trying: `trying ${tried.length} changes` }
+        : undefined;
+  const basePicture = legend && shownStep ? original?.steps.find((s) => s.id === shownStep.id)?.picture : undefined;
+  const [justKept, setJustKept] = useState<string | null>(null);
+  // Filling in a blank or replacing a guess gives the problem's number, not a what-if: while
+  // such an amount is being typed, the original follows it.
+  const filling = useRef(new Set<string>());
+
   // Typing over an assumed value makes it yours: the "assumed" tag goes.
-  const setKnown = (id: string, field: keyof Known, value: string) =>
-    onEdit({ knowns: p.knowns.map((k) => (k.id === id ? { ...k, [field]: value, ...(field === "value" ? { assumed: undefined } : {}) } : k)) });
+  const setKnown = (id: string, field: keyof Known, value: string, undoable = true) =>
+    onEdit(
+      {
+        knowns: p.knowns.map((k) =>
+          k.id === id ? { ...k, [field]: value, ...(field === "value" ? { assumed: undefined, ...(filling.current.has(id) ? { original: value } : {}) } : {}) } : k,
+        ),
+      },
+      undoable,
+    );
+  const back = (id?: string) => onEdit({ knowns: backToOriginal(p.knowns, id) });
+
+  // Where the words give each number: the one being pointed at lights up; tried ones are underlined.
+  const spanOf = (k: Known) => locate(p.issue, k);
+  const marks: Mark[] = [];
+  for (const k of tried) {
+    const sp = spanOf(k);
+    if (sp) marks.push({ ...sp, kind: "trial" });
+  }
+  const pointedKnown = pointed ? p.knowns.find((k) => k.id === pointed) : undefined;
+  const pointedSpan = pointedKnown ? spanOf(pointedKnown) : null;
+  if (pointedSpan) marks.push({ ...pointedSpan, kind: "focus" });
+
+  // The knowns that feed the shown picture, by role: each one gets a grip on its bar.
+  const handles: Handles = {};
+  for (const inp of shownStep?.inputs ?? []) {
+    const k = inp.ref ? p.knowns.find((x) => x.id === inp.ref) : undefined;
+    if (k && scrubbable(k.value)) handles[inp.role] = { knownId: k.id, label: k.label, value: k.value, used: inp.value };
+  }
+  const pushKnown = (id: string, value: string, undoable: boolean) => {
+    setPushed(true);
+    setKnown(id, "value", value, undoable);
+  };
+  const canPush = Object.keys(handles).length > 0;
 
   const verdict = p.yourAnswer && data ? sameNumber(p.yourAnswer, data.answer.value) : null;
+  const amountId = (knownId: string) => `amount-${p.id}-${knownId}`;
+  const fillIn = (knownId: string) => {
+    const el = document.getElementById(amountId(knownId));
+    el?.focus();
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  const labelOf = (id: string) => p.knowns.find((k) => k.id === id)?.label || id;
+  const waitsFor = (w: Waiting) => w.needs.map(labelOf).join(" and ");
 
   return (
     <div className="board">
@@ -80,14 +163,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             value={p.title}
             onChange={(e) => onView({ title: e.target.value })}
           />
-          <textarea
-            className="issue"
-            aria-label="What's going on, in your own words"
-            placeholder="What's going on? What do you know, and where do you want to get to?"
-            value={p.issue}
-            rows={4}
-            onChange={(e) => onView({ issue: e.target.value })}
-          />
+          <Words value={p.issue} marks={marks} onChange={(issue) => onView({ issue })} />
         </Attachments>
         {frame && (
           <p className="frame-note">
@@ -113,27 +189,63 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             </tr>
           </thead>
           <tbody>
-            {p.knowns.map((k) => (
-              <tr key={k.id} className={[focusRef === k.id ? "is-focus" : "", k.assumed ? "is-assumed" : ""].join(" ").trim() || undefined}>
+            {p.knowns.map((k) => {
+              const trying = isTrial(k);
+              const sp = spanOf(k);
+              return (
+              <tr
+                key={k.id}
+                className={[pointed === k.id ? "is-focus" : "", k.assumed ? "is-assumed" : "", needIds.has(k.id) ? "is-needed" : "", trying ? "is-trial" : ""].join(" ").trim() || undefined}
+                // pointing at a known (mouse, Pencil or Tab) lights up the words that gave it
+                onPointerEnter={(e) => e.pointerType !== "touch" && setRowHover(k.id)}
+                onPointerLeave={(e) => e.pointerType !== "touch" && setRowHover((cur) => (cur === k.id ? null : cur))}
+                onFocus={() => setRowFocus(k.id)}
+                onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setRowFocus((cur) => (cur === k.id ? null : cur))}
+              >
                 <td>
                   <input aria-label={`Name of ${k.label}`} value={k.label} onChange={(e) => setKnown(k.id, "label", e.target.value)} />
                   {k.assumed && <small className="assumed-tag" title={`${mascot(settings.mascot).name}'s best guess. Type your own number to replace it.`}>assumed · change it if you know better</small>}
                   {k.hint && <small>{k.hint}</small>}
                 </td>
                 <td>
-                  <input
-                    className="num"
+                  <ScrubInput
+                    id={amountId(k.id)}
+                    className={`num${trying ? " is-trying" : ""}`}
                     inputMode="decimal"
+                    placeholder={needIds.has(k.id) ? "?" : undefined}
                     aria-label={`Amount for ${k.label}`}
+                    aria-description={[trying ? `Trying ${amountText(k.value, k.unit)}; the original is ${amountText(k.original ?? "", k.unit)}. Escape puts it back.` : "", sp ? `From the words: ${p.issue.slice(sp.start, sp.end)}.` : ""].join(" ").trim() || undefined}
                     value={k.value}
-                    onChange={(e) => setKnown(k.id, "value", e.target.value)}
+                    onFocus={() => {
+                      if (!(k.original ?? "").trim() || k.assumed) filling.current.add(k.id);
+                    }}
+                    onBlur={() => filling.current.delete(k.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && trying) {
+                        e.preventDefault();
+                        back(k.id);
+                      }
+                    }}
+                    onChange={(value, undoable) => {
+                      setPushed(true);
+                      setKnown(k.id, "value", value, undoable);
+                    }}
                   />
+                  {trying && (
+                    <small className="trial-note">
+                      <span className="trial-tag">trying</span> original {amountText(k.original ?? "", k.unit)}{" "}
+                      <button type="button" className="linkish" onClick={() => back(k.id)} aria-label={`Put ${k.label} back to ${amountText(k.original ?? "", k.unit)}`}>
+                        back
+                      </button>
+                    </small>
+                  )}
                 </td>
                 <td>
                   <input className="unit" aria-label={`Unit for ${k.label}`} value={k.unit} onChange={(e) => setKnown(k.id, "unit", e.target.value)} />
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         <p className="want">
@@ -141,44 +253,44 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
           <input aria-label="What we want to find" value={p.want} onChange={(e) => onView({ want: e.target.value })} />
         </p>
         <ol className="plan">
-          {p.steps.map((s, i) => (
-            <li key={s.id}>
-              <button type="button" className="linkish" onClick={() => setStepIndex(i)} aria-pressed={(stepIndex ?? p.steps.length - 1) === i}>
-                {s.label}
-              </button>
-              {data?.steps[i] && <span className="kind"> · {data.steps[i].kind}</span>}
-            </li>
-          ))}
+          {p.steps.map((s) => {
+            const w = waitingById.get(s.id);
+            return (
+              <li key={s.id} className={w ? "is-waiting" : undefined}>
+                {w ? (
+                  <span>{s.label}</span>
+                ) : (
+                  <button type="button" className="linkish" onClick={() => setStepId(s.id)} aria-pressed={shownStep?.id === s.id}>
+                    {s.label}
+                  </button>
+                )}
+                {w ? <span className="kind"> · waiting for {waitsFor(w)}</span> : freshById.get(s.id) && <span className="kind"> · {freshById.get(s.id)!.kind}</span>}
+              </li>
+            );
+          })}
         </ol>
       </Card>
 
       <Card
         lane="representation"
         wide
-        aside={multi && steps.length > 0 ? <span className="step-of">engine picture: step {(stepIndex ?? steps.length - 1) + 1} of {steps.length}</span> : undefined}
+        aside={multi && shownAt >= 0 ? <span className="step-of">engine picture: step {shownAt + 1} of {p.steps.length}</span> : undefined}
       >
-        <div className="rep-split">
-          <div className="rep-draw">
-            <h3 className="rep-sub">Your drawing</h3>
-            <SketchPad
-              sketch={reconcile(p.sketch ?? EMPTY_SKETCH, p.knowns.map((k) => k.id))}
-              knowns={p.knowns}
-              want={p.want}
-              answer={reveal && data ? data.answer.display : undefined}
-              onChange={onSketch}
-              fitKey={fitKey}
-              onKnown={(id, value, unit) => onEdit({ knowns: p.knowns.map((k) => (k.id === id ? { ...k, value, unit } : k)) })}
-            />
-          </div>
+        {/* The engine's picture takes the stage; your own drawing opens beside it when wanted. */}
+        <div className={`rep${drawOpen ? " with-drawing" : ""}`}>
           <div className="rep-engine">
             <h3 className="rep-sub">The engine's picture</h3>
-            {st.state === "verified" && shownStep ? (
+            {shown && shownStep ? (
               <>
                 {/* draws itself on opening, on stepping to another picture, or when the shape changes */}
-                <div className="draw-host" ref={playOnce(`${p.id}:picture:${steps.indexOf(shownStep)}:${p.steps.map((x) => x.op).join(",")}`, markDrawOn)}>
-                  <Picture data={shownStep.picture} reveal={reveal} title={shownStep.label} />
+                <div className={`draw-host${shown.stale ? " is-stale" : ""}`} ref={playOnce(`${p.id}:picture:${steps.indexOf(shownStep)}:${p.steps.map((x) => x.op).join(",")}`, markDrawOn)}>
+                  <Picture data={shownStep.picture} reveal={reveal} title={shownStep.label} handles={handles} onHandle={pushKnown} base={basePicture} legend={legend} />
                 </div>
-                <p className="caption">{shownStep.label}</p>
+                <p className="caption">
+                  {shownStep.label}
+                  {shown.stale && <span className="stale-note" role="status"> · working it out…</span>}
+                </p>
+                {canPush && !pushed && <p className="push-note">Drag a grip on the picture, or an amount above, and watch what follows.</p>}
               </>
             ) : st.state === "pending" ? (
               <p className="pending" role="status">Recalculating…</p>
@@ -187,7 +299,58 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             ) : st.state === "empty" ? (
               <p className="pending">No plan yet. Once there's one, the engine draws it here.</p>
             ) : null}
+            {tried.length > 0 && (
+              <WhatIf
+                tried={tried}
+                answerLabel={p.steps[p.steps.length - 1]?.label ?? "Answer"}
+                original={original}
+                now={shown}
+                reveal={reveal}
+                kept={alreadyKept(p)}
+                onBack={() => back()}
+                onKeep={() => {
+                  const c = keepComparison(p);
+                  onKeep({ kept: [...(p.kept ?? []), c] });
+                  setJustKept(c.id);
+                }}
+                onMakeOriginal={() => onKeep(makeOriginal(p))}
+              />
+            )}
+            {partial && <StillNeeded partial={partial} hintOf={(id) => p.knowns.find((k) => k.id === id)?.hint} onFill={fillIn} drawn={!!shownStep} />}
+            {(p.kept?.length ?? 0) > 0 && (
+              <KeptList
+                problemId={p.id}
+                kept={p.kept!}
+                justKept={justKept}
+                onNote={(id, note) => onView({ kept: p.kept!.map((c) => (c.id === id ? { ...c, note } : c)) })}
+                onRemove={(id) => onKeep({ kept: p.kept!.filter((c) => c.id !== id) })}
+                onTryAgain={(c) => onEdit({ knowns: tryAgain(p.knowns, c) })}
+              />
+            )}
+            {!drawOpen && (
+              <p className="draw-own">
+                <button type="button" className="btn" onClick={() => setDrawOpen(true)}>✎ Draw your own</button>
+                <span>Sketch it your way, next to the engine's.</span>
+              </p>
+            )}
           </div>
+          {drawOpen && (
+            <div className="rep-draw">
+              <h3 className="rep-sub">
+                Your drawing{" "}
+                <button type="button" className="linkish fold" onClick={() => setDrawOpen(false)}>fold away</button>
+              </h3>
+              <SketchPad
+                sketch={reconcile(p.sketch ?? EMPTY_SKETCH, p.knowns.map((k) => k.id))}
+                knowns={p.knowns}
+                want={p.want}
+                answer={reveal && data ? data.answer.display : undefined}
+                onChange={onSketch}
+                fitKey={fitKey}
+                onKnown={(id, value, unit) => onEdit({ knowns: p.knowns.map((k) => (k.id === id ? { ...k, value, unit } : k)) })}
+              />
+            </div>
+          )}
         </div>
       </Card>
 
@@ -209,7 +372,13 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
           >
             Get a hint
           </button>
-          <button type="button" className="btn btn-primary" disabled={st.state !== "verified"} onClick={() => onView({ revealed: true, hintsShown: p.steps.length })}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            // with a number still blank it shows the steps that are worked out, and which ones wait
+            disabled={!fresh?.steps.length}
+            onClick={() => onView({ revealed: true, hintsShown: p.steps.length })}
+          >
             Check my numbers
           </button>
         </div>
@@ -219,23 +388,33 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             {p.steps.slice(0, p.hintsShown).map((s, i) => (
               <li key={s.id}>
                 <strong>Step {i + 1}{multi ? ` of ${p.steps.length}` : ""}:</strong> {s.label.toLowerCase()}
-                {data?.steps[i] && <> — that's {article(data.steps[i].kind)}.</>}
-                {i === p.hintsShown - 1 && data?.steps[i] && <HintQuestion step={data.steps[i]} />}
+                {freshById.get(s.id) && <> — that's {article(freshById.get(s.id)!.kind)}.</>}
+                {i === p.hintsShown - 1 && freshById.get(s.id) && <HintQuestion step={freshById.get(s.id)!} />}
               </li>
             ))}
           </ol>
         )}
 
-        {reveal && st.state === "verified" && data && (
-          <ol className="working" ref={playOnce(`${p.id}:working`)} style={{ "--n": data.steps.length } as CSSProperties}>
-            {data.steps.map((s, i) => (
+        {reveal && shown && (
+          <ol className={`working${shown.stale ? " is-stale" : ""}`} ref={playOnce(`${p.id}:working`)} style={{ "--n": p.steps.length } as CSSProperties}>
+            {p.steps.map((ps, i) => {
+              const w = waitingById.get(ps.id);
+              const s = steps.find((x) => x.id === ps.id);
+              if (w) return (
+                <li key={ps.id} style={{ "--i": i } as CSSProperties} className="is-waiting">
+                  <h3>{multi ? `${i + 1}. ` : ""}{ps.label}</h3>
+                  <p className="say">Waiting for {waitsFor(w)}.</p>
+                </li>
+              );
+              if (!s) return null;
+              return (
               <li
                 key={s.id}
                 style={{ "--i": i } as CSSProperties}
-                className={multi && (stepIndex ?? data.steps.length - 1) === i ? "is-shown" : undefined}
+                className={multi && shownStep?.id === s.id ? "is-shown" : undefined}
                 // a mouse or Apple Pencil hovering, or a tap, shows this step's picture
-                onPointerEnter={(e) => e.pointerType !== "touch" && setStepIndex(i)}
-                onClick={() => setStepIndex(i)}
+                onPointerEnter={(e) => e.pointerType !== "touch" && setStepId(s.id)}
+                onClick={() => setStepId(s.id)}
               >
                 <h3>{multi ? `${i + 1}. ` : ""}{s.label}</h3>
                 <p className="uses">
@@ -269,12 +448,13 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
                   <p key={j} className="say">{line}</p>
                 ))}
                 {symbols && <pre className="math">{s.math.join("\n")}</pre>}
-                <p className="result">= <strong className={i === data.steps.length - 1 ? "answer" : undefined}>{s.result.display}</strong></p>
+                <p className="result">= <strong className={i === p.steps.length - 1 ? "answer" : undefined}>{s.result.display}</strong></p>
               </li>
-            ))}
+              );
+            })}
           </ol>
         )}
-        {reveal && st.state !== "verified" && <p className="pending">The working will appear when the numbers are checked.</p>}
+        {reveal && !shown && <p className="pending">The working will appear when the numbers are checked.</p>}
 
         <div className="your-answer">
           <label>
@@ -292,9 +472,32 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
           )}
           {verdict === false && <span className="no">not quite{reveal && data ? ` — the engine gets ${data.answer.display}` : ""}</span>}
         </div>
-        <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : ""}</p>
-        <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} onAttach={onAttach} autoStart={autoStart} onAutoStartDone={onAutoStartDone} onDrew={(sk) => { onSketch(sk); setFitKey((k) => k + 1); }} />
+        <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : fresh?.steps.length ? `Worked out so far by ${fresh.engine} · exact arithmetic` : ""}</p>
+        <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} onAttach={onAttach} autoStart={autoStart} onAutoStartDone={onAutoStartDone} onDrew={(sk) => { onSketch(sk); setDrawOpen(true); setFitKey((k) => k + 1); }} />
       </Card>
+    </div>
+  );
+}
+
+/** A blank is honest: the board works out everything that doesn't need it and says what does. */
+function StillNeeded({ partial, hintOf, onFill, drawn }: { partial: EnginePartial; hintOf: (id: string) => string | undefined; onFill: (id: string) => void; drawn: boolean }) {
+  // Name what it finishes: the last step waiting, which is the answer in any sensible plan.
+  const last = partial.waiting[partial.waiting.length - 1]?.label ?? "";
+  const finishes = /^[A-Z][a-z]/.test(last) ? last[0].toLowerCase() + last.slice(1) : last;
+  return (
+    <div className="still-needed" role="status">
+      <h4>Still needed</h4>
+      <ul>
+        {partial.needs.map((n) => (
+          <li key={n.id}>
+            <button type="button" className="linkish" onClick={() => onFill(n.id)}>{n.label}</button>
+            {n.problem ? <span className="still-problem"> · {n.problem}</span> : hintOf(n.id) ? <span className="still-hint"> · {hintOf(n.id)}</span> : null}
+          </li>
+        ))}
+      </ul>
+      <p className="still-then">
+        {drawn ? "Everything else is worked out. " : ""}Fill {partial.needs.length > 1 ? "them" : "it"} in and the engine works out {finishes}.
+      </p>
     </div>
   );
 }

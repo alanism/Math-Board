@@ -110,3 +110,71 @@ def test_percent_change_matches_definition(before, after):
 def test_singular_nouns_in_sentences(plural, one):
     from ucc_math.operations import singular
     assert singular(plural) == one
+
+
+FLOOR = {
+    "v": 1,
+    "rev": "f:3",
+    "knowns": {
+        "len": {"value": "4", "unit": "m", "label": "Length"},
+        "wid": {"value": "3", "unit": "m", "label": "Width"},
+        "box": {"value": "", "unit": "m^2", "label": "One box covers"},
+    },
+    "steps": [
+        {"id": "area", "op": "rectangle_area", "label": "Floor area", "inputs": {"length": "#len", "width": "#wid"}},
+        {"id": "answer", "op": "round_up_packs", "label": "Boxes to buy", "inputs": {"need": "#area", "per_pack": "#box"}, "params": {"pack": "boxes"}},
+    ],
+}
+
+
+def test_a_blank_holds_up_only_the_steps_that_need_it():
+    out = evaluate(FLOOR)
+    assert out["ok"] is False and out["partial"] is True and out["rev"] == "f:3"
+    assert [s["id"] for s in out["steps"]] == ["area"]
+    assert out["steps"][0]["result"]["display"] == "12 m²"
+    assert out["waiting"] == [{"id": "answer", "op": "round_up_packs", "label": "Boxes to buy", "needs": ["box"]}]
+    assert out["needs"] == [{"id": "box", "label": "One box covers", "problem": None}]
+    assert out["error"] == "Still needed: One box covers."
+    assert "answer" not in out
+
+
+def test_steps_after_a_waiting_one_are_still_worked_out():
+    req = {
+        "v": 1,
+        "knowns": {
+            "a": {"value": "", "unit": "m"}, "b": {"value": "2", "unit": "m"},
+            "c": {"value": "3", "unit": "m"}, "d": {"value": "", "unit": "m"},
+        },
+        "steps": [
+            {"id": "big", "op": "rectangle_area", "inputs": {"length": "#a", "width": "#b"}},
+            {"id": "small", "op": "rectangle_area", "inputs": {"length": "#b", "width": "#c"}},
+            {"id": "floor", "op": "add", "inputs": {"parts": ["#big", "#small", "#d"]}},
+        ],
+    }
+    out = evaluate(req)
+    assert [s["id"] for s in out["steps"]] == ["small"]
+    assert [(w["id"], w["needs"]) for w in out["waiting"]] == [("big", ["a"]), ("floor", ["a", "d"])]
+    assert out["error"] == "Still needed: a, d."
+
+
+def test_a_number_that_cant_be_read_yet_says_why():
+    req = json.loads(json.dumps(FLOOR))
+    req["knowns"]["box"]["value"] = "1/"
+    out = evaluate(req)
+    assert out["partial"] and out["needs"][0]["problem"]
+    assert out["error"].startswith("One box covers: ")
+
+
+def test_a_blank_nobody_uses_changes_nothing():
+    req = json.loads(json.dumps(FLOOR))
+    req["steps"] = req["steps"][:1]
+    out = evaluate(req)
+    assert out["ok"] is True and out["answer"]["display"] == "12 m²"
+
+
+def test_nothing_worked_out_when_the_only_step_waits():
+    req = json.loads(json.dumps(FLOOR))
+    req["knowns"]["len"]["value"] = " "
+    req["steps"] = req["steps"][:1]
+    out = evaluate(req)
+    assert out["steps"] == [] and out["waiting"][0]["needs"] == ["len"]

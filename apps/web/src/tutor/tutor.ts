@@ -80,7 +80,7 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
     // Near the limit, ask for the answer in words instead of more tool calls, so a long set-up
     // ends with an answer rather than nothing.
     if (round === MAX_ROUNDS - 2) messages.push({ role: "user", content: "That's enough tool calls. Answer now in plain words, from what's on the board and what the engine checked." });
-    const r = await deps.chat({ model: deps.model, messages, tools, reasoning_effort: deps.effort, max_completion_tokens: mode === "homework" ? 3500 : 2000 });
+    const r = await deps.chat({ model: deps.model, messages, tools, reasoning_effort: deps.effort, max_completion_tokens: mode === "homework" || mode === "start" ? 3500 : 2000 }); // setting a board up takes more thought
     model = r.model;
     const calls = r.message.tool_calls ?? [];
     if (!calls.length) {

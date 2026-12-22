@@ -21,8 +21,9 @@ function clean(n: string): string {
 /** Collect every number appearing in trusted text (user input, engine output). */
 export function allowedFrom(...sources: string[]): string[] {
   const out = new Set<string>();
+  // "Four of us" gives 4 just as "4 of us" does: number words in what the user wrote count too.
   for (const s of sources)
-    for (const n of numbersIn(s)) {
+    for (const n of new Set([...numbersIn(s), ...numbersIn(wordsToDigits(s))])) {
       out.add(clean(n));
       out.add(clean(n).replace(/^-/, "")); // "fell by 20%" is the engine's -20, said in words
     }

@@ -6,6 +6,7 @@ import type { Attachment } from "../model/types";
 import { mascot as mascotOf } from "../assistant/mascots";
 import type { AiSettings } from "../tutor/keys";
 import { filesFrom } from "./Attachments";
+import { useEdition } from "../edition/edition";
 
 export interface StartRequest {
   text: string;
@@ -28,6 +29,9 @@ export function StartDialog({ settings, onStart, onShapes, onClose }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const m = mascotOf(settings.mascot);
+  const edition = useEdition();
+  const canType = edition.canType(settings);
+  const canTalk = edition.canTalk(settings);
 
   const add = async (files: File[]) => {
     if (!files.length) return;
@@ -107,13 +111,13 @@ export function StartDialog({ settings, onStart, onShapes, onClose }: {
       <label className="symbols-toggle start-homework">
         <input type="checkbox" checked={homework} onChange={(e) => setHomework(e.target.checked)} /> It's homework: a worksheet, quiz or test to help my child with
       </label>
-      {!settings.metaKey && <p className="picker-sub">Add your Meta key under Keys and {m.name} will set it up with you. Without it, you can still build the board yourself.</p>}
+      {!canType && !canTalk && <p className="picker-sub">{edition.id === "local" ? `Add your keys under Keys and ${m.name} will set it up with you.` : `Sign in and ${m.name} will set it up with you.`} Without that, you can still build the board yourself.</p>}
       <div className="actions">
-        {settings.elevenKey && (
+        {canTalk && (
           <button type="button" className="btn btn-primary" onClick={() => go(true)}>🎙 Talk it through with {m.name}</button>
         )}
-        <button type="button" className={`btn${settings.elevenKey ? "" : " btn-primary"}`} disabled={!something || busy} onClick={() => go(false)}>
-          {settings.metaKey ? `Set it up with ${m.name}` : "Start"}
+        <button type="button" className={`btn${canTalk ? "" : " btn-primary"}`} disabled={!something || busy} onClick={() => go(false)}>
+          {canType ? `Set it up with ${m.name}` : "Start"}
         </button>
         <button type="button" className="btn" onClick={() => ref.current?.close()}>Cancel</button>
       </div>

@@ -3,6 +3,7 @@ import { BOARD_VERSION, type BoardExport, type Problem } from "./types";
 import { forImport } from "./plan";
 import { sanitizeSketch } from "./sketch";
 import { sanitizeAttachments } from "./attach";
+import { sanitizeKept, withOriginals } from "./whatif";
 
 const DB = "math-board";
 const STORE = "problems";
@@ -39,7 +40,8 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 export async function loadAll(): Promise<Problem[]> {
   const all = ((await tx("readonly", (s) => s.getAll())) as Problem[] | undefined) ?? [];
   // Saved results are never trusted on open: the engine may have changed since. Recalculate.
-  return all.map((p) => ({ ...p, result: undefined, error: undefined })).sort((a, b) => a.createdAt - b.createdAt);
+  // Boards from before originals were kept: the numbers on them are the original.
+  return all.map((p) => ({ ...p, knowns: withOriginals(p.knowns), result: undefined, error: undefined })).sort((a, b) => a.createdAt - b.createdAt);
 }
 
 export const getSetting = <T>(key: string) => tx<T>("readonly", (s) => s.get(key) as IDBRequest<T>, SETTINGS);
@@ -82,7 +84,19 @@ export function parseImport(text: string): Problem[] {
       ...p,
       title: cut(p.title, 200) as string,
       issue: cut(p.issue, 4000) as string,
-      knowns: p.knowns.map((k) => ({ ...k, id: k.id.slice(0, 40), label: String(cut(k.label, 80) ?? ""), value: k.value.slice(0, 40), unit: k.unit.slice(0, 24), assumed: k.assumed === true || undefined })),
+      knowns: withOriginals(
+        p.knowns.map((k) => ({
+          ...k,
+          id: k.id.slice(0, 40),
+          label: String(cut(k.label, 80) ?? ""),
+          value: k.value.slice(0, 40),
+          unit: k.unit.slice(0, 24),
+          assumed: k.assumed === true || undefined,
+          original: typeof k.original === "string" ? k.original.slice(0, 40) : undefined,
+          source: typeof k.source === "string" ? k.source.slice(0, 200) : undefined,
+        })),
+      ),
+      kept: sanitizeKept(p.kept),
       attachments: sanitizeAttachments(p.attachments),
       yourAnswer: cut(p.yourAnswer, 200) as string | undefined,
       hintsShown: p.hintsShown ?? 0,

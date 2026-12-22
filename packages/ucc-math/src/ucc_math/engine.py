@@ -13,6 +13,11 @@ Request (version 1):
 }
 Inputs are "#name" references to a known or an earlier step, or an inline {"value", "unit"}.
 The last step is the answer. Nothing in a request can run code or add operations.
+
+A known left blank (or one that can't be read as a number yet) holds up only the steps that
+need it. Every other step is still worked out, and the response says what is still needed:
+{"ok": false, "partial": true, "error": "Still needed: ...", "needs": [...], "steps": [...worked out],
+ "waiting": [{"id", "op", "label", "needs": [known ids]}]}. A blank is honest; a zero would be a claim.
 """
 
 from __future__ import annotations
@@ -86,25 +91,33 @@ def _evaluate(data: object, rev: object) -> dict:
 
     values: dict[str, Quantity] = {}
     labels: dict[str, str] = {}
+    blocked: dict[str, list[str]] = {}  # known or step id -> the knowns it is waiting for
+    needs = []
     knowns_out = []
     for key, raw in knowns_raw.items():
         if not _ID.match(key):
             raise RequestError(f"\"{key}\" isn't a valid name for a known.")
+        labels[key] = _label(raw, key)
         try:
             q = Quantity.parse(raw)
         except (NumberError, UnitError, QuantityError) as err:
-            raise RequestError(f"{_label(raw, key)}: {err}") from None
+            # Only the steps that need this number wait for it.
+            value = raw.get("value") if isinstance(raw, dict) else None
+            empty = value is None or (isinstance(value, str) and not value.strip())
+            blocked[key] = [key]
+            needs.append({"id": key, "label": labels[key], "problem": None if empty else str(err)})
+            continue
         values[key] = q
-        labels[key] = _label(raw, key)
         knowns_out.append({"id": key, "label": labels[key], **q.as_json()})
 
     steps_out = []
+    waiting = []
     outcome: Outcome | None = None
     for index, step in enumerate(steps_raw):
         if not isinstance(step, dict):
             raise RequestError(f"Step {index + 1} must be an object.")
         sid = step.get("id") or f"s{index + 1}"
-        if not isinstance(sid, str) or not _ID.match(sid) or sid in values:
+        if not isinstance(sid, str) or not _ID.match(sid) or sid in values or sid in blocked:
             raise RequestError(f"Step {index + 1} needs a unique id.")
         op = step.get("op")
         if op not in OPERATIONS:
@@ -120,14 +133,23 @@ def _evaluate(data: object, rev: object) -> dict:
         unknown = [r for r in inputs if r not in roles]
         if unknown:
             return _fail(f"Step {sid} has inputs it doesn't use: {', '.join(unknown)}.", rev, sid)
+        if "parts" in roles and (not isinstance(inputs["parts"], list) or not 1 <= len(inputs["parts"]) <= 32):
+            raise RequestError(f"Step {sid}: parts must be a list of 1 to 32 values.")
+        label = (step.get("label") if isinstance(step.get("label"), str) else sid)[:80]
+        refs = [r[1:] for role in roles for r in (inputs[role] if role == "parts" else [inputs[role]])
+                if isinstance(r, str) and r.startswith("#")]
+        waits = list(dict.fromkeys(k for r in refs for k in blocked.get(r, [])))
+        if waits:
+            blocked[sid] = waits
+            labels[sid] = label
+            waiting.append({"id": sid, "op": op, "label": label, "needs": waits})
+            continue
         kwargs: dict[str, object] = {}
         used = []
         try:
             for role in roles:
                 ref = inputs[role]
                 if role == "parts":
-                    if not isinstance(ref, list) or not 1 <= len(ref) <= 32:
-                        raise RequestError(f"Step {sid}: parts must be a list of 1 to 32 values.")
                     resolved = [_resolve(r, values, labels) for r in ref]
                     kwargs[role] = [q for q, _ in resolved]
                     used += [{"role": "part", "ref": src, "label": lab, **q.as_json()}
@@ -145,9 +167,8 @@ def _evaluate(data: object, rev: object) -> dict:
             outcome = fn(**kwargs)
         except (OperationError, NumberError, UnitError, QuantityError) as err:
             return _fail(str(err), rev, sid)
-        label = step.get("label") if isinstance(step.get("label"), str) else sid
         values[sid] = outcome.result
-        labels[sid] = label[:80]
+        labels[sid] = label
         steps_out.append({
             "id": sid,
             "op": op,
@@ -159,6 +180,21 @@ def _evaluate(data: object, rev: object) -> dict:
             "math": outcome.math,
             "picture": outcome.picture,
         })
+
+    if waiting:
+        held = {k for w in waiting for k in w["needs"]}
+        needs = [n for n in needs if n["id"] in held]
+        return {
+            "ok": False,
+            "partial": True,
+            "engine": f"ucc-math {__version__}",
+            "rev": rev,
+            "error": _still_needed(needs),
+            "needs": needs,
+            "knowns": knowns_out,
+            "steps": steps_out,
+            "waiting": waiting,
+        }
 
     assert outcome is not None
     answer = steps_out[-1]
@@ -173,6 +209,12 @@ def _evaluate(data: object, rev: object) -> dict:
         "steps": steps_out,
         "answer": {"step": answer["id"], "label": answer["label"], **answer["result"]},
     }
+
+
+def _still_needed(needs: list[dict]) -> str:
+    blank = [n["label"] for n in needs if n["problem"] is None]
+    parts = [f"Still needed: {', '.join(blank)}."] if blank else []
+    return " ".join(parts + [f"{n['label']}: {n['problem']}" for n in needs if n["problem"]])
 
 
 def _label(raw: object, key: str) -> str:

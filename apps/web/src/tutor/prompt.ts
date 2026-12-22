@@ -3,6 +3,7 @@ import type { EngineOk } from "../engine/protocol";
 import type { Problem } from "../model/types";
 import type { Mascot } from "../assistant/mascots";
 import { boardJson } from "./boardview";
+import { isTrial } from "../model/whatif";
 import { readingsBlock } from "./read";
 
 export type TutorMode = "ask" | "hint" | "check" | "frame" | "draw" | "start" | "homework" | "real";
@@ -59,7 +60,7 @@ export function contextBlock(p: Problem, share: Share, engine?: EngineOk, includ
   const read = share.files !== false ? readingsBlock(p.attachments) : null;
   if (read) parts.push(`What their photos and files show:\n${read}`);
   if (share.knowns) {
-    const ks = p.knowns.map((k) => `- ${line(k.id, 40)}: ${line(k.label, 80)} = ${line(k.value, 40)} ${line(k.unit, 24)}`.trimEnd() + (k.assumed ? " (assumed: a best guess, not the user's)" : "")).join("\n");
+    const ks = p.knowns.map((k) => `- ${line(k.id, 40)}: ${line(k.label, 80)} = ${line(k.value, 40)} ${line(k.unit, 24)}`.trimEnd() + (k.assumed ? " (assumed: a best guess, not the user's)" : "") + (isTrial(k) ? ` (a what-if the user is trying; the problem gives ${line(k.original ?? "", 40)})` : "")).join("\n");
     parts.push(`Knowns:\n${ks || "(none yet)"}`);
     parts.push(`Unknown: ${line(p.want) || "(not named)"}`);
     const plan = p.steps.map((s, i) => `${i + 1}. ${line(s.id, 40)}: ${line(s.label, 80)} — ${s.op}(${[...Object.entries(s.inputs).map(([r, v]) => `${r}=${Array.isArray(v) ? v.join("+") : v}`), ...Object.entries(s.params ?? {}).map(([k, v]) => `${k}=${JSON.stringify(line(v, 160))}`)].join(", ")})`).join("\n");

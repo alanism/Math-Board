@@ -527,5 +527,113 @@
    "3x = 15",
    "x = 15 ÷ 3 = 5"
   ]
+ },
+ {
+  "name": "minus outside a square",
+  "request": {
+   "v": 1,
+   "steps": [
+    {
+     "op": "arithmetic",
+     "params": {
+      "expr": "-2^2"
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "value": "-4",
+   "unit": ""
+  },
+  "math": [
+   "−2 ^ 2 = −4"
+  ]
+ },
+ {
+  "name": "negative base inside brackets",
+  "request": {
+   "v": 1,
+   "steps": [
+    {
+     "op": "arithmetic",
+     "params": {
+      "expr": "(-2)^2"
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "value": "4",
+   "unit": ""
+  },
+  "math": [
+   "(−2) ^ 2 = 4"
+  ]
+ },
+ {
+  "name": "area divided by a side in another unit",
+  "request": {
+   "v": 1,
+   "steps": [
+    {
+     "op": "share",
+     "inputs": {
+      "total": {
+       "value": "12",
+       "unit": "m²"
+      },
+      "by": {
+       "value": "300",
+       "unit": "cm"
+      }
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "value": "4",
+   "unit": "m"
+  },
+  "math": [
+   "12 ÷ 3 = 4"
+  ]
+ },
+ {
+  "name": "small nonzero products retain their exact value",
+  "request": {
+   "v": 1,
+   "knowns": {
+    "tiny": {
+     "value": "0.000000000000000000001",
+     "unit": ""
+    }
+   },
+   "steps": [
+    {
+     "id": "square",
+     "op": "times",
+     "inputs": {
+      "count": "#tiny",
+      "each": "#tiny"
+     }
+    },
+    {
+     "id": "cube",
+     "op": "times",
+     "inputs": {
+      "count": "#tiny",
+      "each": "#square"
+     }
+    }
+   ]
+  },
+  "shape": "2 steps",
+  "answer": {
+   "value": "1/1000000000000000000000000000000000000000000000000000000000000000",
+   "unit": ""
+  }
  }
 ]

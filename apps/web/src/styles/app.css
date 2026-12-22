@@ -102,9 +102,10 @@ body {
   gap: 8px;
 }
 /* Desktop and iPad are the designed layouts; a phone works but isn't the target.
-   - 1240 px and up (desktop, laptop): everything in the top bar.
-   - 744-1239 px (every iPad, portrait and landscape): one compact sticky row. The brand text is
-     hidden (the avatar stays); Desk, Install, Export and Import move under More.
+   - 1440 px and up (desktop): everything in the top bar.
+   - 744-1439 px (laptops and every iPad): one compact sticky row. The brand text is hidden (the
+     avatar stays); Desk, Install, Export and Import move under More. Below 1024 px "Talk to
+     Phaedra" shortens to "Talk", and below 900 px the engine status becomes a coloured dot.
    - Below 744 px (phones): the bar wraps into rows and scrolls away. */
 .topbar-extra {
   display: contents;
@@ -142,7 +143,7 @@ body {
   justify-content: flex-start;
   text-align: left;
 }
-@media (max-width: 1239px) {
+@media (max-width: 1439px) {
   .topbar {
     gap: 10px;
     padding: 8px 14px;
@@ -646,16 +647,159 @@ body {
 .sheet-wide {
   grid-column: 1 / -1;
 }
-.rep-split {
+/* The engine's picture takes the stage. Your own drawing folds away, and when it's open the two
+   share the card (side by side when there's room). */
+.rep {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
+.rep.with-drawing {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
 @media (max-width: 1100px) {
-  .rep-split {
-    grid-template-columns: 1fr;
+  .rep.with-drawing {
+    grid-template-columns: minmax(0, 1fr);
   }
+}
+.rep-engine .draw-host {
+  max-width: 820px;
+}
+.draw-host svg {
+  display: block;
+  overflow: visible;
+  touch-action: pan-y; /* sideways drags on the picture go to its grips */
+  transition: opacity 0.12s;
+}
+/* While the engine catches up with a drag the last picture stays up. It only fades if the wait
+   is long enough to notice, so a quick recalculation never flickers. */
+.draw-host.is-stale svg,
+.working.is-stale {
+  opacity: 0.55;
+  transition: opacity 0.25s 0.35s;
+}
+.stale-note {
+  animation: mb-fade 0.2s 0.35s both;
+}
+/* Still needed: a blank is honest. The rest of the picture stays; this says what would finish it. */
+.still-needed {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1.6px dashed var(--ll-marker);
+  border-radius: 6px;
+  background: var(--ll-paper);
+  max-width: 820px;
+}
+.still-needed h4 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ll-marker);
+}
+.still-needed ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.still-needed li {
+  margin: 2px 0;
+  font-size: 1rem;
+}
+.still-needed li .linkish {
+  font-weight: 600;
+}
+.still-hint,
+.still-problem {
+  color: var(--ll-pencil-text);
+  font-size: 0.9rem;
+}
+.still-then {
+  margin: 6px 0 0;
+  color: var(--ll-pencil-text);
+  font-size: 0.9rem;
+}
+/* The blank that's holding things up: an empty box drawn in marker, waiting for a number. */
+.knowns tr.is-needed .num {
+  outline: 1.6px dashed var(--ll-marker);
+  outline-offset: -1px;
+}
+.knowns tr.is-needed .num::placeholder {
+  color: var(--ll-marker);
+  font-weight: 700;
+}
+.plan li.is-waiting,
+.working li.is-waiting {
+  color: var(--ll-pencil-text);
+}
+.working li.is-waiting h3 {
+  color: var(--ll-pencil-text);
+}
+.push-note {
+  margin: 4px 0 0;
+  color: var(--ll-pencil-text);
+  font-size: 0.9rem;
+}
+.draw-own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 14px 0 0;
+  color: var(--ll-pencil-text);
+  font-size: 0.9rem;
+}
+.rep-sub .fold {
+  margin-left: 8px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.85rem;
+}
+
+/* Grips on the picture: a pill at the end of a bar you can push. The hit area is bigger than
+   the pill, so a finger finds it. */
+.grip {
+  touch-action: none;
+  cursor: ew-resize;
+}
+.grip[data-axis="y"] {
+  cursor: ns-resize;
+}
+.grip-hit {
+  fill: transparent;
+}
+.grip-pill {
+  fill: var(--ll-paper);
+  stroke: var(--ll-marker);
+  stroke-width: 2;
+  transition: fill 0.12s;
+}
+.grip:hover .grip-pill,
+.grip.is-dragging .grip-pill {
+  fill: var(--ll-marker);
+}
+
+/* An amount you can push: it shows a sideways cursor and a touch of highlighter until it's
+   being typed in. */
+input.scrub {
+  touch-action: pan-y;
+}
+input.scrub:not(:focus) {
+  cursor: ew-resize;
+}
+input.scrub:not(:focus):hover {
+  background: color-mix(in srgb, var(--ll-hi) 40%, transparent);
+}
+html.is-scrubbing,
+html.is-scrubbing * {
+  cursor: ew-resize !important;
+  user-select: none;
+}
+html.is-scrubbing-y,
+html.is-scrubbing-y * {
+  cursor: ns-resize !important;
+  user-select: none;
 }
 .rep-sub {
   font-size: 0.8rem;
@@ -1549,4 +1693,259 @@ body {
   display: block;
   color: var(--ll-check-no, #b4452f);
   font-size: 0.72rem;
+}
+
+/* ---- talk to the companion: always in the top bar ---------------------------- */
+.btn.talk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--ll-sticky-green, #cfe8c4);
+}
+.btn.talk.is-live {
+  background: var(--ll-paper);
+  border-color: var(--ll-red, #c0392b);
+  color: var(--ll-red, #c0392b);
+}
+.talk-short {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .talk-long {
+    display: none;
+  }
+  .talk-short {
+    display: inline;
+  }
+}
+.voice-hint {
+  font-size: 0.85rem;
+  color: var(--ll-ink-soft);
+}
+
+/* Narrow iPads: the engine status as a dot; its words stay for screen readers and as a tooltip. */
+@media (max-width: 900px) and (min-width: 744px) {
+  .status {
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    flex: none;
+    overflow: hidden;
+    background: currentColor;
+  }
+  .status .status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.talk-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.talk-why {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: 320px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  color: var(--ll-ink);
+  background: var(--ll-slip);
+  border-left: 3px solid var(--ll-red);
+  box-shadow: var(--ll-shadow-lift);
+  animation: ll-toss var(--ll-dur-toss) var(--ll-ease-settle) both;
+}
+
+/* ---- Original and Trying ------------------------------------------------------
+   The problem's words give the original numbers. A number pushed or typed differently is a
+   what-if: it's marked where it's edited, its words are underlined, the picture keeps a quiet
+   dashed mark where the original put things, and a small table names both, with the answer
+   each way and one action back. */
+
+/* The words, with the words behind a number marked in place. The marks are a layer laid
+   exactly over the text box: same font, padding and wrapping, transparent text. */
+.words {
+  position: relative;
+  /* the ruled lines move from the text box to here, so the marks lie between paper and ink */
+  background-image: repeating-linear-gradient(transparent 0 1.55em, var(--ll-rule-blue) 1.55em calc(1.55em + 1px));
+}
+.words .issue {
+  display: block;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+.words-marks {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  font: inherit;
+  line-height: 1.6;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.words-marks mark {
+  color: transparent;
+  background: none;
+  border-radius: 3px;
+}
+.words-marks mark.is-trial {
+  text-decoration: underline dotted 2px var(--ll-marker);
+  text-underline-offset: 5px;
+}
+.words-marks mark.is-focus {
+  background: color-mix(in srgb, var(--ll-hi) 70%, transparent);
+  box-shadow: 0 -2px 0 color-mix(in srgb, var(--ll-hi) 70%, transparent), 0 2px 0 color-mix(in srgb, var(--ll-hi) 70%, transparent);
+}
+
+/* In the table: the amount being tried is written in marker, with the original under it. */
+.knowns .num.is-trying {
+  border-bottom: 2px solid var(--ll-marker);
+  font-weight: 700;
+}
+.knowns small.trial-note {
+  color: var(--ll-pencil-text);
+  font-size: 0.8rem;
+}
+.trial-tag {
+  margin-right: 3px;
+  color: var(--ll-marker);
+  font-weight: 700;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.trial-note .linkish {
+  font-size: inherit;
+}
+
+/* Original beside Trying, with the answer each way. */
+.whatif,
+.kept {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1.6px solid var(--ll-ink);
+  border-radius: 6px;
+  background: var(--ll-paper);
+  max-width: 820px;
+}
+.kept {
+  border-style: solid;
+  border-color: var(--ll-pencil-mark);
+}
+.whatif h4,
+.kept h4 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ll-ink);
+}
+.compare {
+  border-collapse: collapse;
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.compare th,
+.compare td {
+  padding: 3px 22px 3px 0;
+  text-align: left;
+  font-weight: 400;
+  vertical-align: baseline;
+}
+.compare thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ll-pencil-text);
+  white-space: nowrap;
+}
+.compare tbody th {
+  color: var(--ll-pencil-text);
+}
+.compare td {
+  color: var(--ll-pencil-text);
+  white-space: nowrap;
+}
+.compare td.is-trying {
+  color: var(--ll-ink);
+  font-weight: 700;
+}
+.compare tr.compare-result th,
+.compare tr.compare-result td {
+  border-top: 1.4px solid var(--ll-pencil-mark);
+  padding-top: 6px;
+}
+.compare tr.compare-result td {
+  font-size: 1.05rem;
+}
+/* the same marks as the picture's legend: dashed for the original, solid for the tried */
+.cmp-swatch {
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-top: 2px dashed var(--ll-pencil);
+}
+.cmp-swatch-trying {
+  border-top: 2.5px solid var(--ll-ink);
+}
+.whatif-hint {
+  margin: 6px 0 0;
+  color: var(--ll-pencil-text);
+  font-size: 0.9rem;
+}
+.whatif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+
+/* Comparisons kept on the problem, each with the reason for keeping it. */
+.kept ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kept-card + .kept-card {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1.4px dashed var(--ll-pencil-mark);
+}
+.kept-note {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  box-sizing: border-box;
+  margin: 8px 0 0;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--ll-ink-you);
+  background: transparent;
+  border: 0;
+  border-bottom: 1.4px dashed var(--ll-pencil-mark);
+  resize: vertical;
+}
+.kept-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  color: var(--ll-pencil-text);
+  font-size: 0.85rem;
 }

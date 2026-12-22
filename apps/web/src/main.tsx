@@ -4,12 +4,13 @@ import { startPwa } from "./pwa";
 import { App } from "./App";
 import "./styles/app.css";
 import { applyCachedDesk } from "./model/desk";
+import { localEdition } from "./edition/local";
 
 applyCachedDesk(); // before the first paint, so the chosen desk never flashes bamboo
 startPwa();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <App edition={localEdition} />
   </StrictMode>,
 );

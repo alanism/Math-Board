@@ -11,6 +11,7 @@ export interface Frame {
   issue: string;
   want: string;
   knowns: Known[];
+  sources: Record<string, string>; // known id → the words in the issue that give it
   steps: PlanStep[];
 }
 
@@ -24,12 +25,13 @@ export const FRAMES: Frame[] = [
     question: "Same proportions, different size.",
     title: "Flour for six",
     issue: "The recipe makes 4 servings with 300 g of flour. I'm cooking for 6.",
-    want: "Flour for 6 servings",
+    want: "Flour for the new number of servings",
     knowns: [
       k("flour", "flour in the recipe", "300", "g", "the amount to scale"),
       k("serves", "recipe serves", "4", "servings", "the size it was written for"),
       k("cooking_for", "cooking for", "6", "servings", "the size you want"),
     ],
+    sources: { flour: "300 g of flour", serves: "makes 4 servings", cooking_for: "cooking for 6" },
     steps: [{ id: "answer", op: "scale", label: "Flour for the new size", inputs: { amount: "flour", from_count: "serves", to_count: "cooking_for" } }],
   },
   {
@@ -44,6 +46,7 @@ export const FRAMES: Frame[] = [
       k("before", "last year", "40", "people", "where it started"),
       k("after", "this year", "50", "people", "where it ended"),
     ],
+    sources: { before: "40 last year", after: "50 this year" },
     steps: [{ id: "answer", op: "percent_change", label: "Change against the start", inputs: { original: "before", new: "after" } }],
   },
   {
@@ -61,6 +64,7 @@ export const FRAMES: Frame[] = [
       k("coats", "coats", "2", "coats"),
       k("can", "one can covers", "10", "m²"),
     ],
+    sources: { around: "4 m by 3 m", height: "2.5 m walls", openings: "about 4 m²", coats: "Two coats", can: "covers 10 m²" },
     steps: [
       { id: "walls", op: "rectangle_area", label: "All the walls, unfolded flat", inputs: { length: "around", width: "height" } },
       { id: "paintable", op: "subtract", label: "Wall that gets paint", inputs: { whole: "walls", part: "openings" } },
@@ -81,6 +85,7 @@ export const FRAMES: Frame[] = [
       k("sofa", "sofa depth", "90", "cm"),
       k("shelf", "shelf depth", "60", "cm"),
     ],
+    sources: { room: "240 cm across", sofa: "90 cm", shelf: "60 cm" },
     steps: [
       { id: "used", op: "add", label: "Space the furniture takes", inputs: { parts: ["sofa", "shelf"] } },
       { id: "answer", op: "subtract", label: "Walkway left", inputs: { whole: "room", part: "used" } },
@@ -95,6 +100,7 @@ export const FRAMES: Frame[] = [
     issue: "We spent $120 on an ad and it brought 16 orders. What did each order cost us?",
     want: "Cost of one order",
     knowns: [k("spend", "ad spend", "120", "$"), k("orders", "orders", "16", "orders")],
+    sources: { spend: "$120", orders: "16 orders" },
     steps: [{ id: "answer", op: "share", label: "Spend shared across orders", inputs: { total: "spend", by: "orders" } }],
   },
   {
@@ -110,6 +116,7 @@ export const FRAMES: Frame[] = [
       k("margin", "safety margin", "10", "%"),
       k("pack", "one pack", "1", "L"),
     ],
+    sources: { tea: "18.8 L", margin: "10% extra", pack: "1 L packs" },
     steps: [
       { id: "extra", op: "percent_of", label: "The margin", inputs: { whole: "tea", percent: "margin" } },
       { id: "need", op: "add", label: "Tea with the margin", inputs: { parts: ["tea", "extra"] } },
@@ -129,6 +136,7 @@ export const FRAMES: Frame[] = [
       k("width", "floor width", "2.8", "m"),
       k("box", "one box covers", "2.2", "m²"),
     ],
+    sources: { length: "3.6 m", width: "2.8 m", box: "covers 2.2 m²" },
     steps: [
       { id: "area", op: "rectangle_area", label: "Floor area", inputs: { length: "length", width: "width" } },
       { id: "answer", op: "round_up_packs", label: "Boxes to buy", inputs: { need: "area", per_pack: "box" }, params: { pack: "boxes" } },
@@ -143,6 +151,7 @@ export const FRAMES: Frame[] = [
     issue: "3 pizzas are shared equally by 4 friends. How much pizza does each friend get?",
     want: "Pizza for one friend",
     knowns: [k("pizzas", "pizzas", "3", "pizzas"), k("friends", "friends", "4", "friends")],
+    sources: { pizzas: "3 pizzas", friends: "4 friends" },
     steps: [{ id: "answer", op: "share", label: "Pizza per friend", inputs: { total: "pizzas", by: "friends" } }],
   },
   {
@@ -160,6 +169,7 @@ export const FRAMES: Frame[] = [
       k("b_wid", "small part width", "2.5", "m"),
       k("box", "one box covers", "2.2", "m²"),
     ],
+    sources: { a_len: "5 m", a_wid: "3 m", b_len: "2 m", b_wid: "2.5 m", box: "covers 2.2 m²" },
     steps: [
       { id: "big", op: "rectangle_area", label: "The big rectangle", inputs: { length: "a_len", width: "a_wid" } },
       { id: "small", op: "rectangle_area", label: "The small rectangle", inputs: { length: "b_len", width: "b_wid" } },
@@ -182,6 +192,7 @@ export const FRAMES: Frame[] = [
       k("transport", "transport", "220", "$"),
       k("bills", "bills", "380", "$"),
     ],
+    sources: { income: "$4,200", rent: "Rent is $1,500", food: "food $650", transport: "transport $220", bills: "bills $380" },
     steps: [
       { id: "spend", op: "add", label: "Everything going out", inputs: { parts: ["rent", "food", "transport", "bills"] } },
       { id: "answer", op: "subtract", label: "Left over", inputs: { whole: "income", part: "spend" } },
@@ -196,6 +207,7 @@ export const FRAMES: Frame[] = [
     issue: "Boots cost $120 and I'll wear them about 80 times a year. What does each wear cost?",
     want: "Cost of one wear",
     knowns: [k("price", "price", "120", "$"), k("uses", "times worn", "80", "wears")],
+    sources: { price: "$120", uses: "80 times a year" },
     steps: [{ id: "answer", op: "share", label: "Price per wear", inputs: { total: "price", by: "uses" } }],
   },
   {
@@ -212,6 +224,7 @@ export const FRAMES: Frame[] = [
       k("sale_price", "sale pack price", "4.80", "$"),
       k("sale_count", "cans in sale pack", "6", "cans"),
     ],
+    sources: { bulk_price: "$18", bulk_count: "24 cans", sale_price: "$4.80", sale_count: "6 cans" },
     steps: [
       { id: "bulk_each", op: "share", label: "One can, bulk", inputs: { total: "bulk_price", by: "bulk_count" } },
       { id: "sale_each", op: "share", label: "One can, sale", inputs: { total: "sale_price", by: "sale_count" } },
@@ -227,6 +240,7 @@ export const FRAMES: Frame[] = [
     issue: "My article says the council will spend $2,400,000 on parks for 12,000 residents. Is \"$200 per resident\" right?",
     want: "Spending per resident",
     knowns: [k("spend", "parks budget", "2400000", "$"), k("people", "residents", "12000", "residents")],
+    sources: { spend: "$2,400,000", people: "12,000 residents" },
     steps: [{ id: "answer", op: "share", label: "Budget per resident", inputs: { total: "spend", by: "people" } }],
   },
   {
@@ -238,6 +252,7 @@ export const FRAMES: Frame[] = [
     issue: "A mug costs us $12 to make and sells for $20. What is our margin?",
     want: "Margin as a percentage of the price",
     knowns: [k("price", "selling price", "20", "$"), k("cost", "cost to make", "12", "$")],
+    sources: { price: "sells for $20", cost: "$12 to make" },
     steps: [
       { id: "profit", op: "subtract", label: "Profit on one mug", inputs: { whole: "price", part: "cost" } },
       { id: "answer", op: "as_percent", label: "Profit as a share of the price", inputs: { part: "profit", whole: "price" } },
@@ -257,6 +272,7 @@ export const FRAMES: Frame[] = [
       k("b_spend", "ad B spend", "120", "$"),
       k("b_orders", "ad B orders", "16", "orders"),
     ],
+    sources: { a_spend: "Ad A cost $120", a_orders: "brought 12 orders", b_spend: "Ad B cost $120", b_orders: "brought 16 orders" },
     steps: [
       { id: "a_each", op: "share", label: "One order from ad A", inputs: { total: "a_spend", by: "a_orders" } },
       { id: "b_each", op: "share", label: "One order from ad B", inputs: { total: "b_spend", by: "b_orders" } },
@@ -272,6 +288,7 @@ export const FRAMES: Frame[] = [
     issue: "The book has 360 pages. If we read 24 pages a day, how many days will it take?",
     want: "Days to finish",
     knowns: [k("book", "pages in the book", "360", "pages"), k("daily", "pages a day", "24", "pages")],
+    sources: { book: "360 pages", daily: "24 pages a day" },
     steps: [{ id: "answer", op: "share", label: "Days of reading", inputs: { total: "book", by: "daily" } }],
   },
 ];
@@ -290,7 +307,8 @@ export function fromFrame(frame: Frame): Problem {
     kindId: frame.id,
     issue: frame.issue,
     want: frame.want,
-    knowns: frame.knowns.map((x) => ({ ...x })),
+    // The frame's numbers are what its words give: the original, each traced to its words.
+    knowns: frame.knowns.map((x) => ({ ...x, original: x.value, source: frame.sources[x.id] })),
     steps: frame.steps.map((s) => ({ ...s, inputs: { ...s.inputs }, params: s.params && { ...s.params } })),
     rev: 1,
     hintsShown: 0,
