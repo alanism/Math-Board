@@ -44,7 +44,50 @@ export type OpName =
   | "summary"
   | "probability"
   | "outcomes"
-  | "ratio_share";
+  | "ratio_share"
+  // how numbers go together
+  | "left_over"
+  | "whole_from"
+  | "before_change"
+  | "opposite"
+  | "change"
+  | "zero_pairs"
+  | "power_rule"
+  | "place_value"
+  | "times_as"
+  | "scale_factor"
+  | "resize"
+  | "check_steps"
+  // reading pictures
+  | "read_scale"
+  | "elapsed"
+  | "count_where"
+  | "five_numbers"
+  | "two_way"
+  // patterns, lines and rules
+  | "sequence"
+  | "growth"
+  | "repeat_factor"
+  | "line_through"
+  | "line_zero"
+  | "combine_equations"
+  | "check_rules"
+  // shapes worked backwards
+  | "rectangle_around"
+  | "side_from_around"
+  | "find_height"
+  | "circle_size"
+  | "prism_surface"
+  | "angles"
+  | "trig_ratio"
+  | "fourth_corner"
+  | "quadrant"
+  // two groups and spreads
+  | "two_groups"
+  | "independent"
+  | "groups_apart"
+  | "margin"
+  | "ratio_fraction";
 
 export interface QuantityIn {
   value: string;

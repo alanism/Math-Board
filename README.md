@@ -52,8 +52,9 @@ Math Board reads the results file of any UCC math assessment.
 2. In Math Board, choose **Test results** and bring the file in. The missed questions are listed with their grade, their standard and what was answered.
 3. Choose one. It opens on the board with the question's own picture, drawn again from the data in the file.
 
-- When the question says exactly what to work out, the plan is set up without a key, but only if the engine gets the test's answer. Otherwise work it out your way, or ask the companion to set it up.
+- When the question or its picture says exactly what to work out, the plan is set up without a key, but only if the engine gets the test's answer. Otherwise work it out your way, or ask the companion to set it up.
 - **Check my numbers** shows the test's answer. The companion is told what was answered, so it can look for the slip, and doesn't get the right answer until you check.
+- Afterwards it links back to the test for a fresh question on the same standard, because this was practice. The link carries only the standard and the grade.
 - It only reads. The file stays on this device, the learner's name and id are left out, and nothing done here changes a score.
 
 ## Use it from Claude Code, Codex, Hermes and other coding tools
@@ -139,7 +140,8 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 | `packages/ucc-math/tests/fixtures/golden.json` | Golden problems, checked under both CPython and Pyodide. |
 | `packages/ucc-math/tests/fixtures/assessment_types.json` | One made-up example for each kind of UCC math assessment question a calculation can answer. |
 | `apps/web` | Vite + React 19 + Tailwind v4 app, installable as a PWA. |
-| `apps/web/src/model/results.ts`, `setup.ts` | Reading an assessment results file, and setting a missed question up without a companion. |
+| `apps/web/src/model/results.ts` | Reading an assessment results file, and comparing answers with the test's. |
+| `apps/web/src/model/setup.ts`, `setupPicture.ts`, `setupWords.ts` | Setting a missed question up without a companion, from its figure, its picture or its words. |
 | `apps/web/src/model/link.ts` | Reading a problem that arrives in a link. |
 | `apps/web/src/ui/TestPicture.tsx` | The assessment questions' pictures, drawn from the data in the results file. |
 | `apps/web/src/engine` | The Pyodide worker and its client (4 KB request cap, 10 s timeout, restart on failure). |
@@ -190,7 +192,8 @@ The tutor must use the `calculate` tool, which runs the local Python engine, for
 - **The goal behind the goal.** The companion names what the number is for ("really: one trip to the store"), builds the board with **edit_board** (title, unknown, knowns, steps), lets the engine check it, and answers. A number you didn't give is marked **assumed · change it if you know better**; typing over it makes it yours. Each turn's changes are listed and undone together with Ctrl+Z; in a voice call each change is its own undo, and an empty issue card gets what you said, in your words.
 - **Homework.** From a photo of a worksheet or a graded quiz or test: what the child got right first, then for each item marked wrong, what it asks, the likely mix-up (said kindly), the engine's answer, a sentence to say to the child, and a real-life version; the first wrong item lands on the board to work together. **Make it real** turns any exercise into an everyday situation with the same numbers. It assumes the adult doesn't remember this math.
 - **The engine does homework too.** `arithmetic` works exact expressions the way school teaches them (common denominators, tops times tops, flip and multiply, order of operations, mixed numbers) and `solve_linear` solves one-unknown equations by keeping the scales balanced, ending with a check. Numbers inside expressions are grounded like any other: a made-up one doesn't count as checked.
-- **Topics on the UCC math assessments.** The engine also covers exact roots and fractional powers; comparing, rounding, estimating, factors and repeating decimals; simplifying, factoring, completing the square, quadratics, inequalities and pairs of equations; triangles, circles, solids, slope and moves on a grid; and mean, median, spread, chance and ratio shares. Each one explains itself in words and draws its own picture. Questions that are answered by reading a picture, or that are about wording or judgement, have nothing to calculate: the companion can talk them through, but the engine doesn't check them.
+- **Topics on the UCC math assessments.** The engine also covers exact roots and fractional powers; comparing, rounding, estimating, factors and repeating decimals; simplifying, factoring, completing the square, quadratics, inequalities and pairs of equations; triangles, circles, solids, slope and moves on a grid; and mean, median, spread, chance and ratio shares. Each one explains itself in words and draws its own picture. It also covers the kinds of question that turn up mostly on tests: reading a clock, a beaker, a protractor, a number line, a dot plot, a box plot or a two-way table; regrouping, sequences, growth, scale factors and angles that go together; working backwards to a height, a radius or a price before a discount; and finding the first wrong line in someone's working. Questions about wording or judgement ("which study is an experiment?") have nothing to calculate: the companion can talk them through, but the engine doesn't check them.
+- **Practice after a test.** Under **Test results**, bring in the file a UCC assessment exports. A missed question opens with its picture, and when its words or picture say what to work out, the board sets it up without a key. The plan is used only when the engine gets the test's own answer. Practice never changes a score: once a question is worked through, the board links back to that test for a fresh one on the same standard.
 
 ### Desk and motion
 

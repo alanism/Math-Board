@@ -120,7 +120,7 @@ def _with_pi(times: Fraction, unit: Unit, pi: str) -> tuple[Quantity, str, str]:
     if v is None:
         near = approx_text(times * Fraction(314159265358979, 10**14), 2)
         words = f"{'' if times == 1 else _expr.f(times)}π{f' {unit.symbol}' if unit.symbol else ''} (about {near})"
-        return worded(words), "π", f"π never ends, so keeping π in the answer is the exact way to write it."
+        return worded(words), "π", "π never ends, so keeping π in the answer is the exact way to write it."
     q = Quantity(times * v, unit)
     if (q.value * 10**4).denominator != 1:  # more places than an approximate π can support
         q = about(Quantity(nearest(q.value, Fraction(1, 100)), unit))
@@ -246,6 +246,8 @@ _LINE = {"": "slope", "slope": "slope", "rate": "slope", "steepness": "slope", "
 def slope(x1: Quantity, y1: Quantity, x2: Quantity, y2: Quantity, find: str = "", **_: object) -> Outcome:
     want = choose(find, _LINE, "thing to find")
     b, d = _same(x1, x2, "Both x values must measure the same thing"), _same(y1, y2, "Both y values must measure the same thing")
+    if b.value < x1.value:  # read it left to right, whichever point came first
+        x1, y1, b, d = Quantity(b.value, x1.unit), Quantity(d.value, y1.unit), x1, y1
     run, rise = b.value - x1.value, d.value - y1.value
     if run == 0:
         raise OperationError("Both points have the same x, so the line goes straight up and has no slope.")
@@ -256,7 +258,7 @@ def slope(x1: Quantity, y1: Quantity, x2: Quantity, y2: Quantity, find: str = ""
     way = "up" if rise > 0 else "down"
     say = [f"Going from ({_n(x1)}, {_n(y1)}) to ({_n(b)}, {_n(d)}): across {show(run, x1.unit)}, " + (f"{way} {show(abs(rise), y1.unit)}." if rise else "and no change up or down.")]
     say.append(f"Spread evenly, that is {way} {show(abs(m), y1.unit)} for every 1 across. The slope is {_n(steep)}." if rise else "The line is flat: its slope is 0.")
-    math = [f"{_x(rise)} ÷ {_expr.x(run) if run > 0 else f'({_expr.x(run)})'} = {_x(m)}"]
+    math = [f"{_x(rise)} ÷ {_expr.x(run)} = {_x(m)}"]
     if m == 1 or m == -1:
         body = "x" if m == 1 else "−x"
     else:

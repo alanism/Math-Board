@@ -1972,6 +1972,14 @@ html.is-scrubbing-y * {
   max-width: 600px;
   min-width: 0;
 }
+.try-fresh a,
+.results a {
+  color: var(--ll-ink-you);
+  text-decoration: underline;
+}
+.try-fresh {
+  margin: 0.4rem 0 0;
+}
 .test-answer {
   margin: 10px 0 0;
 }

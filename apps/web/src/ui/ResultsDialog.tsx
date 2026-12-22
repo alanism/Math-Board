@@ -1,12 +1,12 @@
 // Results from a UCC assessment: bring in the file, see what was missed, open a question on the
 // board. The file stays on this device, and nothing goes back to the test.
 import { useEffect, useRef, useState } from "react";
-import { missedBecause, readResults, type Sitting } from "../model/results";
+import { ASSESSMENT_URL, missedBecause, readResults, type Sitting } from "../model/results";
 import type { FromTest } from "../model/types";
 
 export interface ResultsDialogProps {
   sittings: Sitting[];
-  onBoard: (q: FromTest) => boolean; // already opened
+  onBoard: (q: FromTest) => string; // "", or how far practice on it has got
   onAdd: (s: Sitting) => void;
   onRemove: (id: string) => void;
   onOpen: (q: FromTest) => void;
@@ -31,7 +31,7 @@ export function ResultsDialog({ sittings, onBoard, onAdd, onRemove, onOpen, onCl
     <dialog ref={ref} className="picker results" onClose={onClose} aria-label="Test results">
       <h2>Test results</h2>
       <p className="picker-sub">
-        Take a UCC math assessment, export the results, and bring the file here. Every missed question can be opened on the board with its picture. Practice here never changes a score.
+        Take a <a href={ASSESSMENT_URL} target="_blank" rel="noreferrer">UCC math assessment</a>, export the results, and bring the file here. Every missed question can be opened on the board with its picture. Practice here never changes a score.
       </p>
       <label className="btn btn-primary">
         Bring in a results file
@@ -62,7 +62,7 @@ export function ResultsDialog({ sittings, onBoard, onAdd, onRemove, onOpen, onCl
                   <button type="button" className="frame-card" onClick={() => { onOpen(q); ref.current?.close(); }}>
                     <strong>{q.question}</strong>
                     <small>
-                      {[q.grade !== undefined ? (q.grade === 0 ? "kindergarten" : `grade ${q.grade}`) : "", q.standard, missedBecause(q), onBoard(q) ? "on your board" : ""].filter(Boolean).join(" · ")}
+                      {[q.grade !== undefined ? (q.grade === 0 ? "kindergarten" : `grade ${q.grade}`) : "", q.standard, missedBecause(q), onBoard(q)].filter(Boolean).join(" · ")}
                     </small>
                   </button>
                 </li>

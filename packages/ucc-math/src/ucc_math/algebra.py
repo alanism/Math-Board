@@ -16,7 +16,7 @@ from .expressions import MAX_POWER, ExpressionError, Node, f, parse, show, x
 from .numbers import approx_text
 from .outcome import Outcome, OperationError, worded
 from .quantity import Quantity
-from .surds import Surd, approx, multiply as s_times, plain, plus as s_plus, power as s_power, surd_text, value_of
+from .surds import Surd, approx, plain, plus as s_plus, power as s_power, surd_text, value_of
 from .units import NONE
 
 Term = tuple[tuple[str, int], ...]  # (("x", 2), ("y", 1)) for x²y; () for a plain number

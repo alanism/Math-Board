@@ -20,7 +20,7 @@ from .numbers import approx_text, friendly, part_words, times_words
 from .outcome import Outcome, OperationError, _countlike, _n, _same, _x, describe, singular
 from .quantity import Quantity, QuantityError, show
 from .units import NONE, Unit, by_symbol, parse_unit, rate_of, side_of, square_of
-from . import algebra, data, expressions as _expr, number_sense, shapes, surds
+from . import algebra, data, expressions as _expr, figures, number_sense, patterns, reading, relations, shapes, surds
 
 
 # --- operations -------------------------------------------------------------
@@ -378,4 +378,8 @@ OPERATIONS: dict[str, tuple[Callable[..., Outcome], tuple[str, ...], tuple[str, 
     **algebra.OPERATIONS,
     **shapes.OPERATIONS,
     **data.OPERATIONS,
+    **relations.OPERATIONS,
+    **reading.OPERATIONS,
+    **patterns.OPERATIONS,
+    **figures.OPERATIONS,
 }

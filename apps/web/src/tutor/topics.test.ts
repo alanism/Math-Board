@@ -9,10 +9,12 @@ import type { EngineRequest, EngineResponse } from "../engine/protocol";
 import { sameAnswer } from "../model/plan";
 import { pyEngine } from "../test/pyodideEngine";
 import { Picture } from "../ui/Picture";
-import { applyBoardEdits } from "./boardedit";
+import { EDIT_BOARD, applyBoardEdits } from "./boardedit";
 import { parseFrame } from "./frame";
 import { allowedFrom, answerNumbers, guard, requestNumbers } from "./guard";
-import { OPS, PARAMS, ROLES } from "./tools";
+import { CALCULATE, DRAW_ON_BOARD, OPS, PARAMS, PROPOSE_FRAME, ROLES } from "./tools";
+import { developerPrompt } from "./prompt";
+import { voiceTools } from "../voice/tools";
 import { toEngineRequest } from "./tutor";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -30,7 +32,7 @@ describe("the companion and the engine agree on the operations", () => {
   it("offers every operation with the engine's roles and settings", () => {
     const dir = join(repo, "packages/ucc-math/src/ucc_math");
     const table = new Map<string, { roles: string[]; params: string[] }>();
-    for (const file of ["operations", "number_sense", "algebra", "shapes", "data"]) {
+    for (const file of ["operations", "number_sense", "algebra", "shapes", "data", "relations", "reading", "patterns", "figures"]) {
       const source = readFileSync(join(dir, `${file}.py`), "utf8");
       for (const m of source.matchAll(/"(\w+)": \(\w+, \(([^)]*)\), \(([^)]*)\)\)/g)) {
         const names = (t: string) => [...t.matchAll(/"(\w+)"/g)].map((x) => x[1]);
@@ -42,6 +44,12 @@ describe("the companion and the engine agree on the operations", () => {
       expect(ROLES[op as keyof typeof ROLES], op).toEqual(t.roles);
       expect(PARAMS[op as keyof typeof PARAMS] ?? [], op).toEqual(t.params);
     }
+  });
+
+  it("tells every typed companion about them, without an overlong tool description", () => {
+    for (const mode of ["ask", "hint", "start", "frame"] as const) expect(developerPrompt(mode)).toContain("read_scale(low, high, spaces, marks");
+    for (const t of [CALCULATE, PROPOSE_FRAME, EDIT_BOARD, DRAW_ON_BOARD]) expect(t.function.description.length, t.function.name).toBeLessThanOrEqual(1024);
+    expect(voiceTools(true)[0].description).toContain("read_scale(low, high, spaces, marks");
   });
 
   it("passes the settings through to the engine", async () => {
@@ -94,6 +102,24 @@ describe("checking an answer that isn't one number", () => {
 });
 
 describe("pictures", () => {
+  it("of the test-style methods keep the answer back until it's asked for", async () => {
+    const kept = ["left_over", "before_change", "whole_from", "read_scale", "elapsed", "five_numbers", "two_way", "two_groups", "sequence", "growth", "angles", "find_height", "trig_ratio", "check_rules", "check_steps"];
+    const seen = new Set<string>();
+    for (const c of golden) {
+      const op = c.request.steps[0].op;
+      if (c.request.steps.length > 1 || !kept.includes(op)) continue;
+      const out = await evaluate(c.request);
+      if (!out.ok) throw new Error(out.error);
+      const draw = (reveal: boolean) => renderToStaticMarkup(createElement(Picture, { data: out.steps[0].picture, reveal, title: "t" })).replace(/<title>.*?<\/title>/g, "").replace(/<[^>]+>/g, "|");
+      const words = (svg: string) => svg.split("|").map((t) => t.trim()).filter(Boolean);
+      const [before, after] = [words(draw(false)), words(draw(true))];
+      if (op !== "angles") expect(before.some((t) => t.includes("?")), c.name).toBe(true); // an angle in letters shows its letters
+      expect(after.join(" "), c.name).not.toBe(before.join(" "));
+      if (!op.startsWith("check_")) expect(before.join(" ").split(/[^\w./]+/), c.name).not.toContain(out.answer.display.replace("−", "-").split(" ")[0].replace("$", ""));
+      seen.add(op);
+    }
+    expect([...seen].sort()).toEqual([...kept].sort());
+  });
   it("every golden example draws, and never prints NaN", async () => {
     for (const c of golden) {
       const out = await evaluate(c.request);

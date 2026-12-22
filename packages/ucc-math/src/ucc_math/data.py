@@ -5,8 +5,8 @@ from __future__ import annotations
 from fractions import Fraction
 
 from . import expressions as _expr
-from .numbers import approx_text, friendly, parse_number
-from .outcome import Outcome, OperationError, ShownResult, _n, _same, _x, choose
+from .numbers import approx_text, exact_text, friendly, parse_number
+from .outcome import Outcome, OperationError, ShownResult, _n, _same, _x, choose, worded
 from .quantity import Quantity, show
 from .units import NONE, parse_unit
 
@@ -14,9 +14,10 @@ _SUMMARY = {
     "": "mean", "mean": "mean", "average": "mean", "median": "median", "middle": "median", "range": "range",
     "iqr": "iqr", "interquartile range": "iqr", "mad": "mad", "mean absolute deviation": "mad",
     "q1": "q1", "first quartile": "q1", "lower quartile": "q1", "q3": "q3", "third quartile": "q3", "upper quartile": "q3",
+    "mode": "mode", "most often": "mode", "most common": "mode", "greatest": "greatest", "maximum": "greatest", "highest": "greatest", "least": "least", "minimum": "least", "lowest": "least",
 }
 _KIND = {"mean": "average (mean)", "median": "middle value (median)", "range": "range", "iqr": "spread of the middle half (IQR)",
-         "mad": "typical distance from the average (MAD)", "q1": "first quartile", "q3": "third quartile"}
+         "mad": "typical distance from the average (MAD)", "q1": "first quartile", "q3": "third quartile", "mode": "the most common value (mode)", "greatest": "greatest value", "least": "least value"}
 
 
 def _middle(xs: list[Fraction]) -> Fraction:
@@ -55,6 +56,20 @@ def summary(parts: list[Quantity], find: str = "", **_: object) -> Outcome:
         say = [f"The greatest is {sh(row[-1])} and the least is {sh(row[0])}.", f"From end to end that is {sh(value)}."]
         math = [f"{_x(row[-1])} − {_wrap(row[0])} = {_x(value)}"]
         marks = [(row[0], "least"), (row[-1], "greatest")]
+    elif want in ("greatest", "least"):
+        value = row[-1] if want == "greatest" else row[0]
+        say = [f"Go through them all and keep the {'highest' if want == 'greatest' else 'lowest'} one so far: {sh(value)}."]
+        math = [f"{want} = {_x(value)}"]
+        marks = [(value, want)]
+    elif want == "mode":
+        most = max(row.count(v) for v in row)
+        tops = sorted({v for v in row if row.count(v) == most})
+        if len(tops) > 1:
+            raise OperationError("Every value comes up equally often, so there is no mode." if len(tops) == len(set(row)) else f"{', '.join(sh(v) for v in tops)} tie for most often, so there isn't one mode.")
+        value = tops[0]
+        say = [f"Count how often each value comes up. {sh(value)} comes up {most} times, more than any other: on a dot plot it is the tallest stack."]
+        math = [f"mode = {_x(value)}"]
+        marks = [(value, "mode")]
     else:
         mid = _middle(row)
         say = [f"Put them in order: {listed}."]
@@ -170,7 +185,115 @@ def ratio_share(total: Quantity, this: Quantity, rest: Quantity, **_: object) ->
     )
 
 
+# ---- two groups --------------------------------------------------------------------------------
+_EITHER = {"": "either", "either": "either", "or": "either", "union": "either", "only first": "first", "first only": "first", "only second": "second", "second only": "second", "exactly one": "one", "one": "one"}
+
+
+def two_groups(first: Quantity, second: Quantity, both: Quantity, find: str = "", **_: object) -> Outcome:
+    """People in one group, the other, or both: nobody counted twice."""
+    want = choose(find, _EITHER, "part of the two groups")
+    b, c = (_same(first, q, "All three must count the same kind of thing") for q in (second, both))
+    if not 0 <= c.value <= min(first.value, b.value):
+        raise OperationError("Those in both can't be more than either group.")
+    u = first.unit
+    one, two = first.value - c.value, b.value - c.value
+    s = lambda v: show(v, u)  # noqa: E731
+    say = [f"The {s(c.value)} in both are counted once in the first group and again in the second."]
+    if want == "either":
+        v = first.value + b.value - c.value
+        say.append(f"{s(first.value)} and {s(b.value)} make {s(first.value + b.value)}, but that counts them twice. Take them off once: {s(v)}.")
+        math = [f"{_x(first.value)} + {_x(b.value)} − {_x(c.value)} = {_x(v)}"]
+    elif want == "one":
+        v = one + two
+        say.append(f"Without them, {s(one)} are only in the first and {s(two)} only in the second: {s(v)} in exactly one.")
+        math = [f"{_x(one)} + {_x(two)} = {_x(v)}"]
+    else:
+        whole, v = (first.value, one) if want == "first" else (b.value, two)
+        say.append(f"Of the {s(whole)} in the {want} group, take away the {s(c.value)} who are in both: {s(v)} are in that group only.")
+        math = [f"{_x(whole)} − {_x(c.value)} = {_x(v)}"]
+    return Outcome(Quantity(v, u), say=say, math=math, kind="two overlapping groups",
+                   picture={"type": "overlap", "first": _x(one), "both": _x(c.value), "second": _x(two), "totals": [_n(first), _n(b)], "find": want, "result": s(v)})
+
+
+def independent(first: Quantity, second: Quantity, both: Quantity, **_: object) -> Outcome:
+    """Does one event change the chance of the other? Compare "both" with the two chances multiplied."""
+    ps = []
+    for q in (first, second, both):
+        p = q.value / 100 if q.unit.symbol == "%" else q.value
+        if q.unit.dim != "none" or not 0 <= p <= 1:
+            raise OperationError("Give all three as chances, like 35%, 0.35 or 7/20.")
+        ps.append(p)
+    a, b, c = ps
+    if c > min(a, b):
+        raise OperationError("Both happening can't be more likely than either one alone.")
+    want, same = a * b, a * b == c
+    pc = lambda p: f"{friendly(p * 100)}%"  # noqa: E731
+    say = [f"If neither one affects the other, both happen in {pc(a)} of {pc(b)}: {_x(a)} × {_x(b)} = {_x(want)}, which is {pc(want)}.",
+           f"The chance of both really is {pc(c)}, " + ("exactly that, so they are independent." if same else f"{'more' if c > want else 'less'} than that, so they are not independent: one makes the other {'more' if c > want else 'less'} likely.")]
+    return Outcome(worded("independent" if same else "not independent"), say=say, math=[f"{_x(a)} × {_x(b)} = {_x(want)}", f"{_x(want)} {'=' if same else '≠'} {_x(c)}"], kind="are they independent?",
+                   picture={"type": "chance_square", "first": exact_text(a), "second": exact_text(b), "labels": [pc(a), pc(b)], "want": pc(want), "both": pc(c), "same": same})
+
+
+def groups_apart(first: Quantity, second: Quantity, spread: Quantity, **_: object) -> Outcome:
+    """How far apart two centers are, measured in lengths of the spread."""
+    b, s = (_same(first, q, "The centers and the spread must measure the same thing") for q in (second, spread))
+    if s.value <= 0:
+        raise OperationError("The spread must be more than 0.")
+    gap = Quantity(abs(b.value - first.value), first.unit)
+    k = gap.value / s.value
+    say = [f"The centers are {_n(first)} and {_n(b)}: {_n(gap)} apart.", f"Measure that with the spread, {_n(s)}, as the ruler: it fits {friendly(k)} times.",
+           "The more times it fits, the less the two groups overlap."]
+    return Outcome(Quantity(k, NONE), say=say, math=[f"{_x(max(first.value, b.value))} − {_wrap(min(first.value, b.value))} = {_x(gap.value)}", f"{_x(gap.value)} ÷ {_x(s.value)} = {_x(k)}"], kind="distance measured in spreads",
+                   picture={"type": "hops", "start": min(first, b, key=lambda q: q.value).as_json(), "end": max(first, b, key=lambda q: q.value).as_json(), "size": s.as_json(), "count": friendly(k)})
+
+
+_MARGIN = {"": "width", "width": "width", "wide": "width", "low": "low", "lowest": "low", "high": "high", "highest": "high"}
+
+
+def margin(estimate: Quantity, give: Quantity, find: str = "", **_: object) -> Outcome:
+    """An estimate, give or take a margin of error: the interval it stands for."""
+    want = choose(find, _MARGIN, "thing to find")
+    g = give if give.unit.symbol == estimate.unit.symbol or not give.unit.symbol else _same(estimate, give, "The margin must measure the same thing as the estimate")
+    if g.value < 0:
+        raise OperationError("Give the margin of error as a size, like 5.")
+    u = estimate.unit
+    lo, hi = estimate.value - g.value, estimate.value + g.value
+    s = lambda v: show(v, u)  # noqa: E731
+    say = [f"Give or take {s(g.value)} means it could be that much lower or that much higher: from {s(lo)} to {s(hi)}."]
+    v = {"width": hi - lo, "low": lo, "high": hi}[want]
+    if want == "width":
+        say.append(f"The margin counts twice, once on each side, so the interval is {friendly(v) + " percentage points" if u.symbol == "%" else s(v)} wide.")
+    result: Quantity = Quantity(v, u)
+    if want == "width" and u.symbol == "%":
+        result = ShownResult(v, u, f"{friendly(v)} percentage points")
+    return Outcome(result, say=say, math=[f"{_x(estimate.value)} ± {_x(g.value)}: {_x(lo)} to {_x(hi)}", *([f"2 × {_x(g.value)} = {_x(v)}"] if want == "width" else [])], kind="give or take",
+                   picture={"type": "number_line", "marks": [{"value": exact_text(lo), "label": s(lo), "answer": True}, {"value": exact_text(estimate.value), "label": s(estimate.value)}, {"value": exact_text(hi), "label": s(hi), "answer": True}]})
+
+
+def ratio_fraction(this: Quantity, other: Quantity, find: str = "", **_: object) -> Outcome:
+    """A ratio written as a fraction: this to the other, or this out of everything."""
+    want = choose(find, {"": "to", "to": "to", "to the other": "to", "ratio": "to", "of all": "all", "all": "all", "whole": "all", "out of all": "all"}, "comparison")
+    b = other if this.unit.dim in ("count", "none") and other.unit.dim in ("count", "none") else _same(this, other, "Both sides must measure the same thing")
+    if this.value < 0 or b.value <= 0:
+        raise OperationError("A ratio needs numbers above 0.")
+    whole = this.value + b.value
+    under = whole if want == "all" else b.value
+    v = this.value / under
+    raw = f"{_expr.x(this.value)}/{_expr.x(under)}"
+    say = [f"There are {_n(this)} and {_n(b)}." if want == "to" else f"{_n(this)} and {_n(b)} make {friendly(whole)} altogether.",
+           f"The first thing named goes on top, and what it is compared with goes underneath: {raw}" + (f", which is {_expr.f(v)}." if raw != _expr.f(v) else "."),
+           f"This compares one side with {'the other side. Out of everything it would be ' + _expr.f(this.value / whole) + ', a different question.' if want == 'to' else 'everything. Against just the other side it would be ' + _expr.f(this.value / b.value) + ', a different question.'}"]
+    words = _expr.f(v) if v.denominator == 1 else f"{_expr.f(v)} ({'about ' if (v * 1000).denominator != 1 else ''}{approx_text(v)})"
+    return Outcome(ShownResult(v, NONE, words), say=say, math=[f"{raw} = {_expr.f(v)}" if raw != _expr.f(v) else raw], kind="a ratio as a fraction",
+                   picture={"type": "ratio_bar", "total": Quantity(whole, NONE).as_json(), "this": this.as_json(), "rest": b.as_json(), "mine": {"value": exact_text(v), "unit": "", "display": words}, "asks": "this side out of all" if want == "all" else "this side to the other"})
+
+
 OPERATIONS = {
+    "two_groups": (two_groups, ("first", "second", "both"), ("find",)),
+    "independent": (independent, ("first", "second", "both"), ()),
+    "groups_apart": (groups_apart, ("first", "second", "spread"), ()),
+    "margin": (margin, ("estimate", "give"), ("find",)),
+    "ratio_fraction": (ratio_fraction, ("this", "other"), ("find",)),
     "summary": (summary, ("parts",), ("find",)),
     "probability": (probability, ("ways", "total"), ()),
     "outcomes": (outcomes, ("parts",), ("sum",)),

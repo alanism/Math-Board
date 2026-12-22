@@ -154,6 +154,8 @@ export const missedBecause = (q: FromTest): string =>
 /** Is this the test's answer? The file writes thirds as 0.3333333333333333, and some questions ask
  *  for a rounded answer, so those two are compared to as many places as were written. */
 export function matchesTest(answer: string, correct: string, question: string): boolean | null {
+  const part = partAsked(answer, question);
+  if (part !== null) return matchesTest(part, correct, "");
   const exact = sameAnswer(answer, correct);
   if (exact !== false) return exact;
   const [a, b] = [decimal(answer), decimal(correct)];
@@ -161,6 +163,113 @@ export function matchesTest(answer: string, correct: string, question: string): 
   const near = (places: number) => Math.abs(a.value - b.value) <= 0.5 * 10 ** -places + 1e-9;
   if (b.places >= 10) return near(a.places >= 2 && a.places < 10 ? a.places : 9);
   return /\bround|\bnearest\b/i.test(question) && near(b.places);
+}
+
+/** When a question asks for one number out of an answer: the x of a point, the constant of 3x + 4,
+ *  the greatest of a list in order. */
+function partAsked(answer: string, question: string): string | null {
+  const q = question.toLowerCase();
+  answer = answer.trim().replace(/−/g, "-");
+  const pair = /^\(([^,()]+), ([^,()]+)\)$/.exec(answer);
+  const axis = /\b([xy])-coordinate/.exec(q)?.[1];
+  if (pair && axis) return pair[axis === "x" ? 1 : 2];
+  const line = /^(-?[\d./]*)[a-z](?: ([+-]) ([\d./]+))?$/.exec(answer);
+  if (line && /coefficient of [a-z]\b/.test(q)) return line[1] === "" ? "1" : line[1] === "-" ? "-1" : line[1];
+  if (line && /constant term/.test(q)) return line[3] ? `${line[2] === "+" ? "" : "-"}${line[3]}` : "0";
+  const order = answer.split(/ [<=] /);
+  if (order.length > 1) return /greatest|greater|most/.test(q) ? order[order.length - 1] : /least|less|smallest|farthest left/.test(q) ? order[0] : null;
+  return null;
+}
+
+/** "… 1) x(x + 2)  2) 3(x − 1)": each choice ends where the next number comes and its own brackets
+ *  are closed, so the "− 1) " inside one isn't taken for the start of another. */
+function inWords(t: string): string[] {
+  const out: string[] = [];
+  let from = t.search(/(?:^|\s)1\) /);
+  if (from < 0) return out;
+  from = t.indexOf(")", from) + 2;
+  for (let n = 2; ; n++) {
+    let to = t.indexOf(` ${n}) `, from);
+    const open = (piece: string) => piece.split("(").length > piece.split(")").length;
+    while (to >= 0 && open(t.slice(from, to))) to = t.indexOf(` ${n}) `, to + 1);
+    out.push(t.slice(from, to < 0 ? undefined : to));
+    if (to < 0) return out;
+    from = to + ` ${n}) `.length;
+  }
+}
+
+/** What the question offers to choose from: its own list, or one written into its words or card. */
+export function choicesOf(q: FromTest): string[] {
+  if (q.choices) return q.choices;
+  if (!/number of your choice/i.test(q.question)) return [];
+  const written = inWords(q.question.replace(/\.?\s*Enter the number of your choice.*$/i, ""));
+  if (written.length > 1) return written.map((c) => c.trim());
+  const par = q.picture?.params ?? {};
+  return [par.lines, par.items].flatMap((l) => (Array.isArray(l) ? l.slice(0, 12) : [])).filter((l): l is string => typeof l === "string").map((l) => l.replace(/^\d\) /, ""));
+}
+
+/** Where the test's answer is in the list. A results file can give a choice's words or its number. */
+function rightChoice(q: FromTest): number {
+  const choices = choicesOf(q);
+  const asWords = q.choices ? choices.findIndex((c) => c === q.correct) : -1;
+  if (asWords >= 0) return asWords;
+  const n = Number(q.correct);
+  return Number.isInteger(n) && n >= 1 && n <= choices.length ? n - 1 : -1;
+}
+
+/** Does an answer the engine worked out agree with the test's? For a list of choices the test
+ *  only gives a place in the list, so the answer has to be one of the things on it. */
+export function agrees(answer: string, q: FromTest): boolean {
+  const choices = choicesOf(q);
+  if (!choices.length) return matchesTest(answer, q.correct, q.question) === true;
+  const one = partAsked(answer, q.question) ?? answer;
+  const at = choices.findIndex((c) => sameAnswer(one, c.replace(/^[a-z]\([a-z]\) = /, "")) === true || c.endsWith(` the events are ${one}`));
+  return at >= 0 && at === rightChoice(q);
+}
+
+/** Is what the user typed the test's answer? A choice counts by its number or its words. */
+export function answersTest(typed: string, q: FromTest): boolean | null {
+  const same = matchesTest(typed, q.correct, q.question);
+  return same !== true && choicesOf(q).length > 0 && agrees(typed, q) ? true : same;
+}
+
+/** The test's answer as shown: a choice with its words, not only its number. */
+export function correctAnswer(q: FromTest): string {
+  const at = rightChoice(q);
+  return at >= 0 ? `${at + 1}) ${choicesOf(q)[at]}` : shortAnswer(q.correct);
+}
+
+/** How far practice on a missed question has got. It stays on the board: the test isn't told. */
+export function practised(p: Problem): "solved" | "looked" | null {
+  if (!p.fromTest) return null;
+  if (p.yourAnswer && answersTest(p.yourAnswer, p.fromTest) === true) return "solved";
+  return p.revealed ? "looked" : null;
+}
+
+/** Where a fresh question comes from: the assessment itself, on its math tests. */
+export const ASSESSMENT_URL = "https://uncommoncore.web.app/assessmenttest?track=math";
+
+/** Each math test's own page, by the name its results file gives it. */
+const TEST_PAGES: Record<string, string> = {
+  "algebra readiness": "algebra-readiness",
+  "base-10 & place value": "base-10-place-value",
+  "fractions & ratio": "fractions-ratios",
+  "fractions & ratios": "fractions-ratios",
+  "geometry & spatial reasoning": "geometry-spatial",
+  "measurement & data": "measurement-data",
+  "rational numbers & signed quantity": "rational-number-system",
+  "statistics & probability": "statistics-probability",
+};
+
+/** The test this question came from, opening on a fresh one like it. It carries the standard and
+ *  the grade and nothing else: not the answer, and nothing about the learner. */
+export function freshQuestionUrl(q: FromTest): string {
+  const page = Object.hasOwn(TEST_PAGES, q.test.toLowerCase()) ? TEST_PAGES[q.test.toLowerCase()] : undefined;
+  if (!page) return ASSESSMENT_URL;
+  const url = new URL(`/ucc-cognition-under-pressure-assessment-test/${page}/`, ASSESSMENT_URL);
+  if (q.standard) url.searchParams.set("standard", q.standard);
+  if (q.grade !== undefined) url.searchParams.set("grade", String(q.grade));
+  return url.href;
 }
 
 function decimal(t: string): { value: number; places: number } | null {

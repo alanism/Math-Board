@@ -53,6 +53,44 @@ export const ROLES: Record<OpName, string[]> = {
   probability: ["ways", "total"],
   outcomes: ["parts"],
   ratio_share: ["total", "this", "rest"],
+  left_over: ["total", "group"],
+  whole_from: ["part", "share"],
+  before_change: ["after", "percent"],
+  opposite: ["number"],
+  change: ["start", "end"],
+  zero_pairs: ["plus", "minus"],
+  power_rule: ["first", "second"],
+  place_value: ["parts"],
+  times_as: ["this", "than"],
+  scale_factor: ["before", "after"],
+  resize: ["length", "factor"],
+  check_steps: [],
+  read_scale: ["low", "high", "spaces", "marks"],
+  elapsed: [],
+  count_where: ["parts"],
+  five_numbers: ["low", "q1", "middle", "q3", "high"],
+  two_way: ["parts"],
+  sequence: ["parts"],
+  growth: ["rate"],
+  repeat_factor: ["factor", "times"],
+  line_through: ["slope", "x", "y"],
+  line_zero: ["slope", "start"],
+  combine_equations: [],
+  check_rules: [],
+  rectangle_around: ["length", "width"],
+  side_from_around: ["around", "side"],
+  find_height: ["volume", "base"],
+  circle_size: ["given"],
+  prism_surface: ["base", "around", "height"],
+  angles: [],
+  trig_ratio: ["opposite", "adjacent", "hypotenuse"],
+  fourth_corner: ["x1", "y1", "x2", "y2", "x3", "y3"],
+  quadrant: ["x", "y"],
+  two_groups: ["first", "second", "both"],
+  independent: ["first", "second", "both"],
+  groups_apart: ["first", "second", "spread"],
+  margin: ["estimate", "give"],
+  ratio_fraction: ["this", "other"],
 };
 
 /** The text settings each operation takes, beside its inputs. */
@@ -81,18 +119,42 @@ export const PARAMS: Partial<Record<OpName, string[]>> = {
   move_point: ["move"],
   summary: ["find"],
   outcomes: ["sum"],
+  left_over: ["find"],
+  before_change: ["change"],
+  power_rule: ["rule"],
+  place_value: ["places", "find"],
+  check_steps: ["lines", "expr"],
+  read_scale: ["look"],
+  elapsed: ["begins", "ends"],
+  count_where: ["where"],
+  five_numbers: ["find"],
+  two_way: ["columns", "find"],
+  sequence: ["find", "at"],
+  growth: ["find"],
+  line_through: ["direction", "find"],
+  combine_equations: ["equation", "multiply", "pick"],
+  check_rules: ["rules", "options"],
+  find_height: ["shape"],
+  circle_size: ["known", "find", "pi"],
+  angles: ["angles", "rule", "find"],
+  trig_ratio: ["find"],
+  fourth_corner: ["find"],
+  two_groups: ["find"],
+  margin: ["find"],
+  ratio_fraction: ["find"],
 };
 
 /** Settings an operation can't work without. */
-const NEEDED = ["expr", "equation", "at", "move", "place"];
-const OPTIONAL_PLACE: OpName[] = ["root", "right_triangle"];
+const NEEDED = ["expr", "equation", "at", "move", "place", "places", "begins", "ends", "where", "lines", "rules", "options", "angles", "change"];
+/** …except here, where they have a usual meaning when left out. */
+const OPTIONAL: Partial<Record<OpName, string>> = { root: "place", right_triangle: "place", sequence: "at", check_steps: "expr" };
 
 /** The setting a step still needs before the engine can work it out, if any. */
 export function missingParam(st: Pick<PlanStep, "op" | "params">): string | undefined {
-  return PARAMS[st.op]?.find((name) => NEEDED.includes(name) && !st.params?.[name] && !(name === "place" && OPTIONAL_PLACE.includes(st.op)));
+  return PARAMS[st.op]?.find((name) => NEEDED.includes(name) && !st.params?.[name] && OPTIONAL[st.op] !== name);
 }
 
-const LIMITS: Record<string, number> = { expr: 160, equation: 160, at: 80, move: 80 }; // the engine's own limits; others 24
+const LIMITS: Record<string, number> = { expr: 160, equation: 160, at: 80, move: 80, lines: 480, rules: 160, options: 160, angles: 80, places: 80, where: 60 }; // the engine's own limits; others 24
 
 /** Schema fields for those settings, shared by calculate, propose_frame and edit_board. */
 export const PARAM_FIELDS = {
@@ -100,20 +162,37 @@ export const PARAM_FIELDS = {
   to: { type: "string", description: "convert only: the unit to convert to" },
   expr: { type: "string", description: "operations with expr: the expression exactly as on the page" },
   equation: { type: "string", description: "solve operations: the equation or inequality exactly as on the page; two equations with ; between them" },
-  at: { type: "string", description: "evaluate_at only: what each letter is, e.g. 'x = 3'" },
+  at: { type: "string", description: "evaluate_at: what each letter is, e.g. 'x = 3'; sequence: which term, or the value to find" },
   find: { type: "string", description: "which thing to find, where the operation lists choices" },
   place: { type: "string", description: "the place to round to, e.g. 'tenth'" },
-  pick: { type: "string", description: "solve_quadratic or solve_system: give just this answer" },
+  pick: { type: "string", description: "solve_quadratic, solve_system or combine_equations: give just this one" },
   shape: { type: "string", description: "prism, pyramid, cylinder or cone" },
   degree: { type: "string", description: "root only: square or cube" },
   pi: { type: "string", description: "'3.14' unless the problem says otherwise; 'exact' keeps π" },
   sum: { type: "string", description: "outcomes only: the total the dice must show" },
   move: { type: "string", description: "move_point only: the moves in order, with ; between them" },
+  change: { type: "string", description: "before_change only: up or down" },
+  rule: { type: "string", description: "power_rule or angles: which rule, from its list" },
+  places: { type: "string", description: "place_value only: the places, biggest first" },
+  lines: { type: "string", description: "check_steps only: the lines of working, with ; between them" },
+  look: { type: "string", description: "read_scale only: line, beaker, protractor or clock" },
+  begins: { type: "string", description: "elapsed only: a time like 9:40 or 2:30 pm" },
+  ends: { type: "string", description: "elapsed only" },
+  where: { type: "string", description: "count_where only: which values to count" },
+  columns: { type: "string", description: "two_way only: how many columns" },
+  direction: { type: "string", description: "line_through only: parallel or perpendicular" },
+  multiply: { type: "string", description: "combine_equations only: the number for the first equation" },
+  rules: { type: "string", description: "check_rules only: the rules, with ; between them" },
+  options: { type: "string", description: "check_rules only: the choices in order, with ; between them" },
+  known: { type: "string", description: "circle_size only: around or area" },
+  angles: { type: "string", description: "angles only: the angles, with ; between them and ? for the missing one" },
 };
 
 const OP_NAMES = Object.keys(OPS);
 const ALL_ROLES = [...new Set(Object.values(ROLES).flat())];
-const OP_LIST = Object.values(OPS).join("; ");
+/** The operations the engine has, for the companion's instructions. Not in the tools' own
+ *  descriptions: some tutor companies refuse one longer than 1,024 characters. */
+export const OPERATIONS_GUIDE = `The operations calculate has, each with its roles, then its settings after a semicolon: ${Object.values(OPS).join("; ")}.`;
 
 const known = {
   type: "object",
@@ -155,7 +234,7 @@ export const CALCULATE: ToolDef = {
     name: "calculate",
     description:
       `Exact calculator. You must use it for every number you state that isn't given. ` +
-      `List every number you use in 'knowns', then the 'steps'. Operations and their roles: ${OP_LIST}. ` +
+      `List every number you use in 'knowns', then the 'steps'. The operations and their roles are listed in your instructions. ` +
       `Example: knowns [{id:"flour",label:"flour",value:"300",unit:"g"},{id:"serves",label:"serves",value:"4",unit:"servings"},{id:"want",label:"cooking for",value:"6",unit:"servings"}], ` +
       `steps [{id:"s1",op:"scale",label:"flour for 6",inputs:[{role:"amount",ref:"flour"},{role:"from_count",ref:"serves"},{role:"to_count",ref:"want"}]}]. ` +
       `Returns each step's result, plain-language reasoning and working.`,
@@ -175,7 +254,7 @@ export const PROPOSE_FRAME: ToolDef = {
   function: {
     name: "propose_frame",
     description:
-      `Propose how to put the user's issue into math: the knowns, the unknown, and the steps, using only these operations: ${OP_LIST}. ` +
+      `Propose how to put the user's issue into math: the knowns, the unknown, and the steps, using only the operations listed in your instructions. ` +
       `The user reviews and accepts it on their board. Never invent a number: anything the issue doesn't give goes in 'missing'.`,
     parameters: {
       type: "object",

@@ -1,4 +1,4 @@
-"""Every kind of question on the UCC math assessments that a calculation can answer, so coverage
+"""Every kind of question on the UCC math assessments that has something to work out, so coverage
 can't quietly slip. The examples are made up; see "about" in the fixture."""
 import json
 from collections import Counter
@@ -26,4 +26,4 @@ def test_question_type(row):
 
 def test_counts_match_the_note():
     levels = Counter(r["level"] for r in DATA["types"])
-    assert levels == {k: DATA["counts"][k] for k in ("taught", "number_only")}
+    assert levels == {k: DATA["counts"][k] for k in ("taught",)}

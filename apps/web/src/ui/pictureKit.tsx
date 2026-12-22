@@ -1,5 +1,6 @@
 // The paper, pencils and small shapes every engine picture is drawn with.
 import type { ReactNode } from "react";
+import type { QuantityOut } from "../engine/protocol";
 
 export const W = 560;
 export const PAD = 16;
@@ -9,6 +10,14 @@ export const MARK = "var(--ll-marker)";
 export const BLUE = "var(--ll-sky)";
 export const GREEN = "var(--ll-grass)";
 export const PAPER = "var(--ll-paper)";
+
+/** "33.5 1/3" never reaches a coordinate: engine values are "5", "0.25" or "4096/3". */
+export const num = (v: unknown): number => {
+  const [a, b] = String(v).split("/");
+  return Number(a) / (b ? Number(b) : 1);
+};
+export const val = (q: unknown) => num((q as QuantityOut | undefined)?.value ?? 0);
+export const said = (q: unknown) => (q as QuantityOut | undefined)?.display ?? "";
 
 export function Frame({ h, title, children }: { h: number; title: string; children: ReactNode }) {
   return (
