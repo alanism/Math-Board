@@ -3,6 +3,7 @@ import { engine, type EngineStatus } from "./engine/client";
 import { applyResponse, edit, revKey, stateOf, toRequest } from "./model/plan";
 import { exportBoard, loadAll, loadSittings, parseImport, remove, save, saveSittings } from "./model/store";
 import { isResults, readResults, toProblem, withSitting, type Sitting } from "./model/results";
+import { isBoardLink, readBoardLink } from "./model/link";
 import { setUp } from "./model/setup";
 import { FRAMES, STARTERS, fromFrame, newId, type Frame } from "./model/templates";
 import type { FromTest, Problem } from "./model/types";
@@ -70,11 +71,30 @@ export function App({ edition }: { edition: Edition }) {
   const waitingSince = useRef(new Map<string, number>()); // problem id → first change not yet sent
 
   // Load the board from this device; first visit gets the starter problems.
+  // A board in the address (from the connector for coding tools) is added beside them.
   useEffect(() => {
+    const addFromLink = async () => {
+      const { hash, pathname, search } = window.location;
+      if (!isBoardLink(hash)) return;
+      window.history.replaceState(null, "", pathname + search); // once: a reload must not add it again
+      try {
+        const added = await readBoardLink(hash);
+        await Promise.all(added.map(save));
+        setProblems((list) => [...(list ?? []), ...added]);
+        setSelected(added[0].id);
+        setFresh(added[0].id);
+        setNotice(added.length === 1 ? `Added "${added[0].title}" from a link.` : `Added ${added.length} problems from a link.`);
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : String(err));
+      }
+    };
     void loadBoard().then((list) => {
       setProblems(list);
       setSelected(list[0]?.id ?? null);
+      void addFromLink();
+      window.addEventListener("hashchange", addFromLink);
     });
+    return () => window.removeEventListener("hashchange", addFromLink);
   }, []);
 
   useEffect(() => {

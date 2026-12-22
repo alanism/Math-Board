@@ -56,6 +56,48 @@ Math Board reads the results file of any UCC math assessment.
 - **Check my numbers** shows the test's answer. The companion is told what was answered, so it can look for the slip, and doesn't get the right answer until you check.
 - It only reads. The file stays on this device, the learner's name and id are left out, and nothing done here changes a score.
 
+## Use it from Claude Code, Codex, Hermes and other coding tools
+
+The engine is also a command, `ucc-math`, and an MCP server. A coding tool can work a problem out exactly instead of guessing at the arithmetic, and put it on your board with a link. It needs no key and no account, and it runs on your computer.
+
+1. Install the command once (it needs [uv](https://docs.astral.sh/uv/)):
+
+   ```sh
+   uv tool install "git+https://github.com/alanism/Math-Board#subdirectory=packages/ucc-math"
+   ```
+
+   From a copy of this repository: `uv tool install ./packages/ucc-math`. To update later: `uv tool upgrade ucc-math`.
+
+2. Tell your tool about it:
+
+   | Tool | How |
+   |---|---|
+   | Claude Code | `claude mcp add --scope user math-board -- ucc-math mcp` |
+   | Codex | `codex mcp add math-board -- ucc-math mcp` |
+   | Hermes | `hermes mcp add math-board --command ucc-math --args mcp` |
+   | Any other MCP client | command `ucc-math`, argument `mcp`, over standard input and output |
+
+3. Start Math Board, then ask: "Work out how many cans of paint I need and put it on Math Board."
+
+| MCP tool | What it does |
+|---|---|
+| `calculate` | Works out one or more steps and explains each in words and symbols. |
+| `list_operations` | Says how to call each operation. |
+| `make_board` | Checks a problem, then gives a link that opens it on the board, or opens it in your browser when you ask. |
+
+Without MCP, any tool that can run a command can use it:
+
+```sh
+ucc-math calc "3/4 + 2/3"            # an exercise as written
+ucc-math run plan.json               # several steps; --json prints the engine's whole response
+ucc-math board plan.json --open      # put it on the board; --save board.json makes a file for Import
+ucc-math ops                         # every operation, with its inputs
+ucc-math run --help                  # what a plan looks like
+```
+
+- **The link stays on your computer.** The problem is in the part after `#`, which a browser never sends. A link always adds a new problem, and never changes or replaces one.
+- A link opens `http://localhost:4747/`, where the launcher serves Math Board. For a copy served elsewhere, set `MATH_BOARD_URL`.
+
 ## Develop
 
 
@@ -93,10 +135,12 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 | Path | What |
 |---|---|
 | `packages/ucc-math` | The exact math engine: units, a fixed set of operations, and the JSON contract (`engine.py`). |
+| `packages/ucc-math/src/ucc_math/cli.py`, `mcp.py`, `plans.py` | The `ucc-math` command, the MCP server, and the plans and board links they share. |
 | `packages/ucc-math/tests/fixtures/golden.json` | Golden problems, checked under both CPython and Pyodide. |
 | `packages/ucc-math/tests/fixtures/assessment_types.json` | One made-up example for each kind of UCC math assessment question a calculation can answer. |
 | `apps/web` | Vite + React 19 + Tailwind v4 app, installable as a PWA. |
 | `apps/web/src/model/results.ts`, `setup.ts` | Reading an assessment results file, and setting a missed question up without a companion. |
+| `apps/web/src/model/link.ts` | Reading a problem that arrives in a link. |
 | `apps/web/src/ui/TestPicture.tsx` | The assessment questions' pictures, drawn from the data in the results file. |
 | `apps/web/src/engine` | The Pyodide worker and its client (4 KB request cap, 10 s timeout, restart on failure). |
 | `apps/web/src/model` | The problem model, revisions (stale results are never shown as verified), and IndexedDB storage. |

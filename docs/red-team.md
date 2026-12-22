@@ -32,6 +32,7 @@ Each attack that worked has a test in `apps/web/src/tutor/redteam.test.ts`, or i
   - 2,000 decimal places
 
   The request size cap, the 10-second timeout and the worker restart were already in place.
+- **Links that carry a board (`#board=`, Dec 2026):** any web page can make one, so a link only ever adds a new problem with a new id. It brings the words, numbers and plan, never notes, files, results or test questions. Its size is capped before and after unpacking, a checksum refuses a damaged one, and a malformed step is refused in links and imports alike (tested). The words in it are as untrusted as any imported board's (A2).
 - **Imports:** saved results are always dropped, so every number is recalculated (tested).
 
 ## Accepted, in writing
