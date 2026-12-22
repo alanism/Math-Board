@@ -6,13 +6,13 @@ import { toRequest } from "../model/plan";
 import type { Problem } from "../model/types";
 import { applyFrame, parseFrame, type FrameProposal } from "./frame";
 import { allowedFrom, answerNumbers, guard, requestNumbers, ungrounded } from "./guard";
-import type { ChatMessage, ChatReply, ChatRequest } from "./meta";
+import type { ChatMessage, ChatReply, ChatRequest } from "./chat";
 import { contextBlock, developerPrompt, testNumbers, type Share, type TutorMode } from "./prompt";
 import { CALCULATE, DRAW_ON_BOARD, PROPOSE_FRAME, normalizeKnowns, normalizeSteps } from "./tools";
 import { applyDrawActions } from "./boardview";
 import { EMPTY_SKETCH, type Sketch } from "../model/sketch";
 import { applyBoardEdits, EDIT_BOARD, type BoardEdit } from "./boardedit";
-import type { ContentPart } from "./meta";
+import type { ContentPart } from "./chat";
 
 export interface TutorTurn {
   mode: TutorMode;
@@ -95,7 +95,7 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
       const edit = edits.summary.length ? { ...edits, change: board } : undefined;
       return { mode, question: ask, reply, hidden: g.hidden, leakedAnswer: g.leakedAnswer, frame, frameError, calculations, model, drawing, drawn, edit };
     }
-    messages.push({ role: "assistant", content: r.message.content ?? null, tool_calls: calls });
+    messages.push({ role: "assistant", content: r.message.content ?? null, tool_calls: calls, native: r.message.native });
     for (const call of calls) {
       let args: unknown;
       try {

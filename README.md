@@ -2,7 +2,7 @@
 
 Put a real problem into math you can see and check.
 
-**Local-first, desktop and iPad first.** Math Board runs on your own machine: your problems stay in this browser's storage, the math runs on the device, and the only network calls are the tutor and voice, straight to Meta and ElevenLabs with your own keys. It's designed for a desktop or laptop screen and for iPad (landscape or portrait, touch and Apple Pencil). It still works on a phone, but a phone isn't what it's designed for.
+**Local-first, desktop and iPad first.** Math Board runs on your own machine: your problems stay in this browser's storage, the math runs on the device, and the only network calls are the tutor and voice, straight to the companies whose keys you add (or to a model on your own computer). It's designed for a desktop or laptop screen and for iPad (landscape or portrait, touch and Apple Pencil). It still works on a phone, but a phone isn't what it's designed for.
 
 Math Board is for any adult with a problem from home, family or work: scaling a recipe, painting a room, checking a percentage in a draft, pricing an order. It replaces the calculator and the spreadsheet with four paper cards. There are 16 starter problems under Home, Money, Work and Family, all covered by the tutor evals:
 
@@ -125,7 +125,7 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 
 - **Install** in the top bar opens one short note for parents, then the browser's own install prompt (Chrome, Edge, ChromeOS). Where there's no prompt, the note says where to find install: Safari's Add to Dock or Add to Home Screen. Firefox can't install web apps, but the app works fully in a tab. No administrator password is needed. Nothing inside the app repeats the note.
 - **Updates:** a new version waits until you press **Update ready · reload**.
-- **Content Security Policy:** the built page allows scripts and styles only from itself, and network calls only to itself, `api.meta.ai` and `*.elevenlabs.io`. No inline or eval code. Pyodide runs in a worker. The policy is `CSP` in `apps/web/vite.config.ts`, and `src/csp.test.ts` keeps it strict.
+- **Content Security Policy:** the built page allows scripts and styles only from itself, and network calls only to itself, the five tutor companies above, `*.elevenlabs.io`, and ports 11434 and 1234 on this computer (Ollama and LM Studio). No inline or eval code. Pyodide runs in a worker. The policy is `CSP` in `apps/web/vite.config.ts`, and `src/csp.test.ts` keeps it strict.
 - `public/_headers` adds `frame-ancestors 'none'`, `nosniff`, `no-referrer` and a microphone-only-here Permissions-Policy, for any static server that reads it. Run locally, the `<meta>` policy above is what applies.
 - **Red team:** see [docs/red-team.md](docs/red-team.md) for what was attacked, what was fixed and what is accepted. `src/tutor/redteam.test.ts` keeps each attack from working again.
 - **Testing the built app against local stand-ins:** build with `MB_ALLOW_LOCAL_APIS=1 npm run build`, which adds `localhost` to `connect-src`.
@@ -144,6 +144,7 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 | `apps/web/src/ui/TestPicture.tsx` | The assessment questions' pictures, drawn from the data in the results file. |
 | `apps/web/src/engine` | The Pyodide worker and its client (4 KB request cap, 10 s timeout, restart on failure). |
 | `apps/web/src/model` | The problem model, revisions (stale results are never shown as verified), and IndexedDB storage. |
+| `apps/web/src/tutor/providers.ts` | Who can be the typed tutor. `chat.ts`, `claude.ts` and `openai.ts` speak to them. |
 | `apps/web/src/ui` | The four cards and the pictures. |
 | `apps/web/src/styles/looseleaf` | Vendored [looseleaf](https://github.com/kevintngo/looseleaf) tokens and Kevin Sans (MIT, see its LICENSE). |
 | `scripts/build-py.mjs` | Builds the wheel and copies it, with a pinned self-hosted Pyodide, into `apps/web/public`. |
@@ -152,9 +153,23 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 
 ## Keys and the tutor
 
-Math Board uses your own keys. Open **Keys**, paste a Meta key (and an ElevenLabs key for voice, which is coming next), press **Test**, then **Save**. Keys are kept on this device in IndexedDB and are sent only to `api.meta.ai` and `api.elevenlabs.io`, straight from the browser. Exported boards never contain them.
+Math Board uses your own keys. Open **Keys**, choose who the typed tutor is, paste that company's key, press **Test**, then **Save**. Voice needs an ElevenLabs key as well. Keys are kept on this device in IndexedDB, and each is sent only to its own company, straight from the browser. Exported boards never contain them. A key stays saved when you choose another tutor.
 
-With a Meta key, the Reasoning card adds **Ask the tutor** (`muse-spark-1.3-contributor` by default):
+| Tutor | Casual | Thinking |
+|---|---|---|
+| Meta (the default) | `muse-spark-1.3-contributor` | `muse-wonder-1.0` |
+| Claude | `claude-opus-5-6` | the same, at high effort |
+| OpenAI | `gpt-6.2-sol` | `gpt-6.3-astra` |
+| Google Gemini | `gemini-3.8-flash` | `gemini-4-argon` |
+| OpenRouter | `openrouter/auto` | `openrouter/auto`, at high effort |
+| On this computer | the model you choose | the same, unless you choose another |
+
+- Change the models under **Keys → Advanced**. **Test** checks the key and lists the models it can use; it costs nothing.
+- **On this computer** needs no key and no internet: install [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai), choose a model that can use tools, and give it at least 16,000 tokens of context. To read photos, it must also take images. For LM Studio, set the address under **Advanced** to `http://localhost:1234/v1` and allow cross-origin requests (CORS) in its server settings. It works in the browser on that computer, not on an iPad.
+- Claude Opus 5.6 needs an Anthropic account that keeps data for 30 days. If a safety check stops a Claude request, Anthropic may have another Claude model answer it.
+- The tutor's rules, the number guard and the engine are the same for all of them. The tutor evals below have only been run on Meta's models.
+
+With a tutor set up, the Reasoning card adds **Ask the tutor**:
 
 - **Help me frame this:** the tutor proposes knowns, the unknown and the steps through a `propose_frame` tool. Anything the issue doesn't give is shown as an open unknown. The engine checks the frame before you accept it.
 - **Hint in words** and **Explain the check:** the tutor's teaching follows Lockhart, with plain words first.
@@ -165,7 +180,7 @@ The tutor must use the `calculate` tool, which runs the local Python engine, for
 ### Companions, modes and drawing
 
 - **Companions.** Pick Phaedra, Clio, Soteria or Calypso by clicking the round avatar in the top bar. The avatar shows when the companion is ready, working or listening. Each companion has its own manner and its own ElevenLabs voice: Jessica, Lauren, Hope and Siren. The art is the UCC-ai-mascots v1.0.0 release, bundled under `apps/web/public/mascots` with checksums.
-- **Casual / Thinking.** Casual uses `muse-spark-1.3-contributor` for typed answers and `eleven_realtime_v1_mini` for voice. Thinking uses `muse-wonder-1.0` and `eleven_realtime_v1_max`, for harder math and better drawings, at Standard rates.
+- **Casual / Thinking.** Casual is for quick answers, with `eleven_realtime_v1_mini` for voice. Thinking is for harder math and better drawings, with `eleven_realtime_v1_max` for voice; it is slower and costs more. The typed models are in the table above.
 - **The tutor sees the board.** When you share the drawing, or press **Draw it for me**, the tutor gets a PNG snapshot (your drawing with a coordinate grid, beside the engine's picture) and the board as JSON. It can draw lines, rectangles and compass circles, add labels tied to your knowns or to "?", and move or erase marks with `draw_on_board`. Its marks are green, capped at 24 actions per turn, and land as one change that Ctrl+Z removes.
 
 ### Talk, show, and let the companion build the board
@@ -198,4 +213,4 @@ With an ElevenLabs key, **Talk it through** starts a voice call with Eleven Real
 npm run mock:meta   # a local stand-in for Meta's Chat Completions API on :8787
 ```
 
-In **Keys → Advanced**, set the Meta API address to `http://localhost:8787/v1`, then use the key `test-key`. For voice, run `npm run mock:eleven` (port 8788), set the ElevenLabs address to `http://localhost:8788`, and use the key `test-key`.
+In **Keys → Advanced**, choose Meta and set the Meta address to `http://localhost:8787/v1`, then use the key `test-key`. For voice, run `npm run mock:eleven` (port 8788), set the ElevenLabs address to `http://localhost:8788`, and use the key `test-key`.

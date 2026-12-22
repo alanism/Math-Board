@@ -4,7 +4,7 @@ import { FRAMES, fromFrame } from "../model/templates";
 import { applyDrawActions, boardJson, drawingSvg, MAX_ACTIONS } from "./boardview";
 import { allowedFrom, guard } from "./guard";
 import { runTurn } from "./tutor";
-import type { ChatReply, ChatRequest } from "./meta";
+import type { ChatReply, ChatRequest } from "./chat";
 
 const base = upsertLabel(addStroke(EMPTY_SKETCH, { id: "s1", tool: "line", color: "you", width: 2, points: [0, 0, 100, 0] }), { id: "L1", x: 10, y: -30, ref: "flour", anchor: "s1" });
 

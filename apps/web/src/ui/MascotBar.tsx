@@ -28,7 +28,7 @@ export function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (m: Mode)
           aria-checked={mode === m}
           className={mode === m ? "is-on" : ""}
           onClick={() => onChange(m)}
-          title={m === "casual" ? "Casual: quick answers (Muse Spark, Realtime Mini)" : "Thinking: harder math and better drawings (Muse Wonder, Realtime Max)"}
+          title={m === "casual" ? "Casual: quick answers" : "Thinking: harder math and better drawings; slower and costs more"}
         >
           {m === "casual" ? "Casual" : "Thinking"}
         </button>

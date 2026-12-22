@@ -6,7 +6,7 @@
 import operations from "../../../../packages/ucc-math/src/ucc_math/operations.json";
 import type { OpName } from "../engine/protocol";
 import type { Known, PlanStep } from "../model/types";
-import type { ToolDef } from "./meta";
+import type { ToolDef } from "./chat";
 
 /** How each operation is called and what it's for. One list, shared with the connector for coding
  *  tools (`ucc_math/plans.py`), so the companion and those tools are told the same thing. */

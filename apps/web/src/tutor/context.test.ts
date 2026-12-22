@@ -7,7 +7,7 @@ import type { Attachment, Problem } from "../model/types";
 import { pyEngine } from "../test/pyodideEngine";
 import { applyBoardEdits } from "./boardedit";
 import { allowedFrom } from "./guard";
-import type { ChatReply, ChatRequest, ToolCall } from "./meta";
+import type { ChatReply, ChatRequest, ToolCall } from "./chat";
 import { contextBlock } from "./prompt";
 import { readingsBlock } from "./read";
 import { runTurn } from "./tutor";

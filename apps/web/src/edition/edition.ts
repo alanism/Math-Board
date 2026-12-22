@@ -22,7 +22,7 @@ export interface Edition {
   id: "local" | "cloud";
   /** A voice call can be attempted now (local: an ElevenLabs key; cloud: signed in). */
   canTalk(s: AiSettings): boolean;
-  /** The typed tutor and photo reading are on (local: a Meta key; cloud: not offered yet). */
+  /** The typed tutor and photo reading are on (local: a key, or a model on this computer; cloud: not offered yet). */
   canType(s: AiSettings): boolean;
   /** Make (not start) a voice call with this edition's provider. */
   createCall(setup: CallSetup, ev: VoiceEvents): VoiceSession;

@@ -2,7 +2,7 @@
 // voice tutor work from these notes, so a misread number gets caught before it's used, the
 // voice model needs no image input, and each turn stays cheap.
 import type { Attachment } from "../model/types";
-import type { ChatReply, ChatRequest } from "./meta";
+import type { ChatReply, ChatRequest } from "./chat";
 
 export const READ_PROMPT = `You read a photo or a page for Math Board, an app where adults work through real problems and help their kids with homework. Write down faithfully what it shows, so someone can work from your notes without the picture.
 

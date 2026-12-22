@@ -3,8 +3,8 @@ import { engine } from "../engine/client";
 import type { EngineOk } from "../engine/protocol";
 import { toRequest } from "../model/plan";
 import { mascot as mascotOf } from "../assistant/mascots";
-import { textModel, voiceModel, type AiSettings } from "../tutor/keys";
-import { chat } from "../tutor/meta";
+import { voiceModel, type AiSettings } from "../tutor/keys";
+import { askTutor, textEffort, textModel } from "../tutor/providers";
 import { voiceInstructions } from "../tutor/prompt";
 import { runTurn } from "../tutor/tutor";
 import type { AudioIO } from "../voice/audio";
@@ -37,7 +37,7 @@ export async function runText(s: AiSettings, onProgress: (done: number, total: n
       try {
         const data = await engineFor(c);
         if (data) engineVersion = data.engine;
-        const chatFn = (req: Parameters<typeof chat>[0]) => chat(req, { base: s.metaBase, key: s.metaKey });
+        const chatFn = askTutor(s);
         let problem: Problem = c.problem;
         if (c.worksheet) {
           // A photo of the graded worksheet, read live first, exactly as in the app.
@@ -45,10 +45,10 @@ export async function runText(s: AiSettings, onProgress: (done: number, total: n
           problem = { ...c.problem, attachments: [{ ...att, reading: await readAttachment(att, chatFn, textModel(s)) }] };
         }
         const turn = await runTurn(problem, c.mode, c.question, { issue: true, knowns: true, drawing: false, files: true }, data, {
-          chat: (req) => chat(req, { base: s.metaBase, key: s.metaKey }),
+          chat: askTutor(s),
           evaluate: (req) => engine().evaluate(req),
           model: textModel(s),
-          effort: s.effort,
+          effort: textEffort(s),
           mascot: m,
         });
         const builtBoard = turn.edit ? { ...problem, ...turn.edit.change } : undefined;
