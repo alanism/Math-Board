@@ -8,7 +8,7 @@ import { FRAMES } from "../model/templates";
 import type { Known, Problem } from "../model/types";
 import { alreadyKept, amountText, backToOriginal, isTrial, keepComparison, locate, makeOriginal, requestFor, trials, tryAgain } from "../model/whatif";
 import { EMPTY_SKETCH, reconcile, type Sketch } from "../model/sketch";
-import { ASSESSMENT_URL, answersTest, correctAnswer, missedBecause, practised } from "../model/results";
+import { answersTest, correctAnswer, freshQuestionUrl, missedBecause, practised } from "../model/results";
 import { TestPicture } from "./TestPicture";
 import { Picture, type Handles, type Legend } from "./Picture";
 import { KeptList, WhatIf } from "./WhatIf";
@@ -494,7 +494,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
         </div>
         {test && practised(p) && (
           <p className="try-fresh">
-            This was practice, so your test result stays as it was. To see if it sticks, <a href={ASSESSMENT_URL} target="_blank" rel="noreferrer">try a fresh one on the test</a>: {[test.test, test.grade ? `grade ${test.grade}` : test.grade === 0 ? "kindergarten" : "", test.standard].filter(Boolean).join(", ")}.
+            This was practice, so your test result stays as it was. To see if it sticks, <a href={freshQuestionUrl(test)} target="_blank" rel="noreferrer">try a fresh one on the test</a>: {[test.test, test.grade ? `grade ${test.grade}` : test.grade === 0 ? "kindergarten" : "", test.standard].filter(Boolean).join(", ")}.
           </p>
         )}
         <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : fresh?.steps.length ? `Worked out so far by ${fresh.engine} · exact arithmetic` : ""}</p>

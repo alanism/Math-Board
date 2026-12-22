@@ -249,6 +249,29 @@ export function practised(p: Problem): "solved" | "looked" | null {
 /** Where a fresh question comes from: the assessment itself, on its math tests. */
 export const ASSESSMENT_URL = "https://uncommoncore.web.app/assessmenttest?track=math";
 
+/** Each math test's own page, by the name its results file gives it. */
+const TEST_PAGES: Record<string, string> = {
+  "algebra readiness": "algebra-readiness",
+  "base-10 & place value": "base-10-place-value",
+  "fractions & ratio": "fractions-ratios",
+  "fractions & ratios": "fractions-ratios",
+  "geometry & spatial reasoning": "geometry-spatial",
+  "measurement & data": "measurement-data",
+  "rational numbers & signed quantity": "rational-number-system",
+  "statistics & probability": "statistics-probability",
+};
+
+/** The test this question came from, opening on a fresh one like it. It carries the standard and
+ *  the grade and nothing else: not the answer, and nothing about the learner. */
+export function freshQuestionUrl(q: FromTest): string {
+  const page = Object.hasOwn(TEST_PAGES, q.test.toLowerCase()) ? TEST_PAGES[q.test.toLowerCase()] : undefined;
+  if (!page) return ASSESSMENT_URL;
+  const url = new URL(`/ucc-cognition-under-pressure-assessment-test/${page}/`, ASSESSMENT_URL);
+  if (q.standard) url.searchParams.set("standard", q.standard);
+  if (q.grade !== undefined) url.searchParams.set("grade", String(q.grade));
+  return url.href;
+}
+
 function decimal(t: string): { value: number; places: number } | null {
   const m = /^\s*([−-]?)(\d[\d,]*(?:\.(\d+))?|\.(\d+))(?:\/(\d+))?/.exec(t);
   if (!m) return null;

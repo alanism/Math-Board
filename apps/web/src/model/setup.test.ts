@@ -2,7 +2,7 @@
 // Every question and number here is made up for this file; none is from a real test.
 import { beforeAll, describe, expect, it } from "vitest";
 import { pyEngine } from "../test/pyodideEngine";
-import { agrees, answersTest, choicesOf, correctAnswer, matchesTest, practised, toProblem } from "./results";
+import { ASSESSMENT_URL, agrees, answersTest, choicesOf, correctAnswer, freshQuestionUrl, matchesTest, practised, toProblem } from "./results";
 import { proposals, setUp } from "./setup";
 import type { FromTest } from "./types";
 
@@ -115,6 +115,13 @@ describe("the part of an answer a question asks for", () => {
 });
 
 describe("practice on a missed question", () => {
+  it("links to the test it came from, with only the standard and the grade", () => {
+    const q = { ...question("How long is it?", "47"), test: "Measurement & Data", standard: "3.MD.1", grade: 3, answered: "12" };
+    expect(freshQuestionUrl(q)).toBe("https://uncommoncore.web.app/ucc-cognition-under-pressure-assessment-test/measurement-data/?standard=3.MD.1&grade=3");
+    expect(freshQuestionUrl({ ...q, standard: undefined })).toMatch(/measurement-data\/\?grade=3$/);
+    for (const test of ["Made Up", "constructor"]) expect(freshQuestionUrl({ ...q, test })).toBe(ASSESSMENT_URL);
+  });
+
   const q = question("Which is the best estimate of 3 × 19? 1) 6  2) 60  3) 2. Enter the number of your choice.", "2");
   it("counts a choice by its number or its words, and shows it with both", () => {
     expect(answersTest("2", q)).toBe(true);
