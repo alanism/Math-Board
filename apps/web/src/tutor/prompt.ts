@@ -1,6 +1,6 @@
 // The tutor's instructions and the context the user chooses to share.
 import type { EngineOk } from "../engine/protocol";
-import type { Problem } from "../model/types";
+import type { FromTest, Problem } from "../model/types";
 import type { Mascot } from "../assistant/mascots";
 import { boardJson } from "./boardview";
 import { isTrial } from "../model/whatif";
@@ -52,11 +52,24 @@ export function developerPrompt(mode: TutorMode, m?: Mascot): string {
 /** Board text on one line, so a label can't pose as a new section of the instructions. */
 const line = (t: string, max = 200) => t.replace(/\s+/g, " ").trim().slice(0, max);
 
+/** A question missed on a test: what was answered, and its picture as words and data. */
+export function testBlock(q: FromTest, includeAnswer = false): string {
+  const how = q.missed === "wrong" ? `answered ${JSON.stringify(line(q.answered ?? ""))}, which was marked wrong` : q.missed === "time" ? "time ran out before an answer" : "left blank";
+  const parts = [`This question was missed on a math test (${line(q.test, 80)}): ${how}. Work out the likely slip from that answer and help with the idea behind it. Don't give away the right answer unless asked to check.`];
+  if (q.picture) parts.push(`The question's picture, which the user can see: ${JSON.stringify(line(q.picture.alt, 1000))}\nThe data it was drawn from ("?" or null is what's asked): ${JSON.stringify(q.picture.params).slice(0, 4000)}`);
+  if (includeAnswer) parts.push(`The test's answer: ${JSON.stringify(line(q.correct))}`);
+  return parts.join("\n");
+}
+
+/** The numbers a test question gives: its picture's, and what was answered. */
+export const testNumbers = (q?: FromTest): string => (q ? [q.answered ?? "", q.picture?.alt ?? "", JSON.stringify(q.picture?.params ?? {})].join("\n") : "");
+
 /** Only what the user chose to share from this one problem; never the rest of the board.
  *  Free text (the issue, labels, the user's answer) is quoted, so it reads as data. */
 export function contextBlock(p: Problem, share: Share, engine?: EngineOk, includeAnswer = false): string {
   const parts: string[] = [];
   if (share.issue) parts.push(`Issue (in the user's words, quoted): ${p.issue.trim() ? JSON.stringify(p.issue.trim().slice(0, 4000)) : "(empty)"}`);
+  if (share.issue && p.fromTest) parts.push(testBlock(p.fromTest, includeAnswer));
   const read = share.files !== false ? readingsBlock(p.attachments) : null;
   if (read) parts.push(`What their photos and files show:\n${read}`);
   if (share.knowns) {

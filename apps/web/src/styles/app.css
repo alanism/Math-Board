@@ -102,9 +102,9 @@ body {
   gap: 8px;
 }
 /* Desktop and iPad are the designed layouts; a phone works but isn't the target.
-   - 1440 px and up (desktop): everything in the top bar.
-   - 744-1439 px (laptops and every iPad): one compact sticky row. The brand text is hidden (the
-     avatar stays); Desk, Install, Export and Import move under More. Below 1024 px "Talk to
+   - 1560 px and up (desktop): everything in the top bar.
+   - 744-1559 px (laptops and every iPad): one compact sticky row. The brand text is hidden (the
+     avatar stays); Desk, Install, Test results, Export and Import move under More. Below 1024 px "Talk to
      Phaedra" shortens to "Talk", and below 900 px the engine status becomes a coloured dot.
    - Below 744 px (phones): the bar wraps into rows and scrolls away. */
 .topbar-extra {
@@ -143,7 +143,7 @@ body {
   justify-content: flex-start;
   text-align: left;
 }
-@media (max-width: 1439px) {
+@media (max-width: 1559px) {
   .topbar {
     gap: 10px;
     padding: 8px 14px;
@@ -1948,4 +1948,30 @@ html.is-scrubbing-y * {
   margin: 6px 0 0;
   color: var(--ll-pencil-text);
   font-size: 0.85rem;
+}
+
+/* ---- assessment results --------------------------------------------------- */
+.missed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.missed .frame-card {
+  width: 100%;
+}
+.missed .frame-card strong {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.missed .frame-card:hover {
+  transform: none;
+}
+.rep-test {
+  max-width: 600px;
+  min-width: 0;
+}
+.test-answer {
+  margin: 10px 0 0;
 }

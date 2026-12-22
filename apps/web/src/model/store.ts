@@ -1,6 +1,7 @@
 // Local-first storage: IndexedDB on this device. No server, no account.
 import { BOARD_VERSION, type BoardExport, type Problem } from "./types";
 import { forImport } from "./plan";
+import { sanitizeFromTest, type Sitting } from "./results";
 import { sanitizeSketch } from "./sketch";
 import { sanitizeAttachments } from "./attach";
 import { sanitizeKept, withOriginals } from "./whatif";
@@ -46,6 +47,14 @@ export async function loadAll(): Promise<Problem[]> {
 
 export const getSetting = <T>(key: string) => tx<T>("readonly", (s) => s.get(key) as IDBRequest<T>, SETTINGS);
 export const putSetting = (key: string, value: unknown) => tx("readwrite", (s) => s.put(value, key), SETTINGS).then(() => undefined);
+
+// Assessment results stay beside the settings: on this device, never in a Math Board export.
+const RESULTS = "assessment-results";
+export async function loadSittings(): Promise<Sitting[]> {
+  const v = await getSetting<Sitting[]>(RESULTS);
+  return Array.isArray(v) ? v : [];
+}
+export const saveSittings = (list: Sitting[]) => putSetting(RESULTS, list);
 
 export const save = (p: Problem) => tx("readwrite", (s) => s.put(p)).then(() => undefined);
 export const remove = (id: string) => tx("readwrite", (s) => s.delete(id)).then(() => undefined);
@@ -98,6 +107,7 @@ export function parseImport(text: string): Problem[] {
       ),
       kept: sanitizeKept(p.kept),
       attachments: sanitizeAttachments(p.attachments),
+      fromTest: sanitizeFromTest(p.fromTest),
       yourAnswer: cut(p.yourAnswer, 200) as string | undefined,
       hintsShown: p.hintsShown ?? 0,
       want: p.want ?? "",

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { engine, type EngineStatus } from "./engine/client";
 import { applyResponse, edit, revKey, stateOf, toRequest } from "./model/plan";
-import { exportBoard, loadAll, parseImport, remove, save } from "./model/store";
+import { exportBoard, loadAll, loadSittings, parseImport, remove, save, saveSittings } from "./model/store";
+import { isResults, readResults, toProblem, withSitting, type Sitting } from "./model/results";
+import { setUp } from "./model/setup";
 import { FRAMES, STARTERS, fromFrame, newId, type Frame } from "./model/templates";
-import type { Problem } from "./model/types";
+import type { FromTest, Problem } from "./model/types";
 import { Board } from "./ui/Board";
 import { MascotAvatar, MascotPicker, ModeSwitch } from "./ui/MascotBar";
 import { InstallDialog } from "./ui/InstallDialog";
+import { ResultsDialog } from "./ui/ResultsDialog";
 import { DeskButton, DeskPicker } from "./ui/DeskPicker";
 import { MoreMenu } from "./ui/MoreMenu";
 import { IpadDialog, useLauncher } from "./ui/IpadDialog";
@@ -47,6 +50,9 @@ export function App({ edition }: { edition: Edition }) {
   const [installOpen, setInstallOpen] = useState(false);
   const [pickingDesk, setPickingDesk] = useState(false);
   const [ipadOpen, setIpadOpen] = useState(false);
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const [sittings, setSittings] = useState<Sitting[]>([]); // assessment results brought in
+  useEffect(() => void loadSittings().then(setSittings), []);
   const launcher = useLauncher(); // set when the Math Board launcher serves this app on this computer
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null); // a problem just added: it drops onto the desk
@@ -223,6 +229,26 @@ export function App({ edition }: { edition: Edition }) {
     if (edition.canType(settings) || (r.voice && edition.canTalk(settings))) setAutoStart({ id: p.id, mode: r.homework ? "homework" : "start", voice: r.voice });
   };
 
+  const keepSittings = (list: Sitting[]) => {
+    setSittings(list);
+    void saveSittings(list);
+  };
+
+  /** A missed test question goes on the board once; opening it again goes back to that one. */
+  const openMissed = (q: FromTest) => {
+    const already = problems?.find((p) => p.fromTest?.id === q.id);
+    if (already) return setSelected(already.id);
+    const p = toProblem(q, newId());
+    void save(p);
+    setProblems((list) => [...(list ?? []), p]);
+    setSelected(p.id);
+    setFresh(p.id);
+    // When its words or picture say exactly what to work out, the plan is there without asking.
+    void setUp(q, (r) => engine().evaluate(r)).then((s) => {
+      if (s) update(p.id, (cur) => (cur.steps.length || cur.knowns.length ? cur : edit(cur, s)), false);
+    });
+  };
+
   const addProblem = (frame: Frame) => {
     const p = fromFrame(frame);
     void save(p);
@@ -255,7 +281,13 @@ export function App({ edition }: { edition: Edition }) {
 
   const doImport = async (file: File) => {
     try {
-      const incoming = parseImport(await file.text());
+      const text = await file.text();
+      if (isResults(text)) {
+        keepSittings(withSitting(sittings, readResults(text)));
+        setResultsOpen(true);
+        return;
+      }
+      const incoming = parseImport(text);
       await Promise.all(incoming.map(save));
       setProblems((list) => {
         const ids = new Set(incoming.map((p) => p.id));
@@ -279,12 +311,13 @@ export function App({ edition }: { edition: Edition }) {
       {edition.installable && !isInstalled() && (
         <button type="button" className="btn" onClick={() => setInstallOpen(true)}>Install</button>
       )}
+      <button type="button" className="btn" onClick={() => setResultsOpen(true)} title="Bring in results from a UCC math assessment and work on what was missed">Test results</button>
       <button type="button" className="btn" onClick={doExport} disabled={!problems?.length}>Export</button>
       <label className="btn">
         Import
         <input
           type="file"
-          accept="application/json,.json"
+          accept="application/json,text/plain,.json,.txt"
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -329,7 +362,7 @@ export function App({ edition }: { edition: Edition }) {
           )}
           <button type="button" className="btn btn-primary" onClick={() => setPicking(true)}>New problem</button>
           <edition.SetupButton settings={settings} onOpen={() => setKeysOpen(true)} />
-          {/* Desk, Install, Export and Import: inline on a desktop, under More on an iPad */}
+          {/* Desk, Install, Test results, Export and Import: inline on a desktop, under More on an iPad */}
           <div className="topbar-extra">{extras}</div>
           <MoreMenu>{extras}</MoreMenu>
         </div>
@@ -351,7 +384,7 @@ export function App({ edition }: { edition: Edition }) {
                   <span className="problem-title">{p.title || "Untitled"}</span>
                   <span className="problem-meta">
                     {s === "empty"
-                      ? `just started${p.attachments?.length ? ` · ${p.attachments.length} attached` : ""}`
+                      ? `${p.fromTest ? "from a test" : "just started"}${p.attachments?.length ? ` · ${p.attachments.length} attached` : ""}`
                       : `${p.steps.length > 1 ? `${p.steps.length} steps` : "one step"} · ${s === "verified" ? "checked" : s === "partial" ? "a number to fill in" : s === "pending" ? "working…" : "needs a fix"}${p.kept?.length ? ` · ${p.kept.length} kept` : ""}`}
                   </span>
                 </button>
@@ -384,6 +417,16 @@ export function App({ edition }: { edition: Edition }) {
 
       {picking && <StartDialog settings={settings} onStart={startProblem} onShapes={() => setPickingShape(true)} onClose={() => setPicking(false)} />}
       {pickingShape && <FramePicker onPick={addProblem} onClose={() => setPickingShape(false)} />}
+      {resultsOpen && (
+        <ResultsDialog
+          sittings={sittings}
+          onBoard={(q) => !!problems?.some((p) => p.fromTest?.id === q.id)}
+          onAdd={(s) => keepSittings(withSitting(sittings, s))}
+          onRemove={(id) => keepSittings(sittings.filter((s) => s.id !== id))}
+          onOpen={openMissed}
+          onClose={() => setResultsOpen(false)}
+        />
+      )}
       {installOpen && <InstallDialog onClose={() => setInstallOpen(false)} />}
       {ipadOpen && launcher && <IpadDialog info={launcher} onClose={() => setIpadOpen(false)} />}
       {pickingDesk && <DeskPicker current={settings.desk} onPick={(desk) => changeSettings({ desk })} onClose={() => setPickingDesk(false)} />}

@@ -37,6 +37,18 @@ How it works:
 - Build it with `npm run launcher` (this computer's platform) or `npm run launcher:all` (macOS Apple silicon and Intel, Linux x64 and arm64); output in `release/`. It needs [Deno](https://deno.com) 2.9 to build, nothing to run. Each binary is about 125 MB: Deno's runtime plus the 17 MB app with its Python engine.
 - `npm run launcher:dev` runs it from source; `npm run test:launcher` tests the certificates, the iPad profile and page, and what each address serves.
 
+## Work on what a UCC assessment missed
+
+Math Board reads the results file of any UCC math assessment.
+
+1. Take the test and export the results (JSON or text).
+2. In Math Board, choose **Test results** and bring the file in. The missed questions are listed with their grade, their standard and what was answered.
+3. Choose one. It opens on the board with the question's own picture, drawn again from the data in the file.
+
+- When the question says exactly what to work out, the plan is set up without a key, but only if the engine gets the test's answer. Otherwise work it out your way, or ask the companion to set it up.
+- **Check my numbers** shows the test's answer. The companion is told what was answered, so it can look for the slip, and doesn't get the right answer until you check.
+- It only reads. The file stays on this device, the learner's name and id are left out, and nothing done here changes a score.
+
 ## Develop
 
 
@@ -77,6 +89,8 @@ Open `evals.html` on the same address as the app (for example `http://localhost:
 | `packages/ucc-math/tests/fixtures/golden.json` | Golden problems, checked under both CPython and Pyodide. |
 | `packages/ucc-math/tests/fixtures/assessment_types.json` | One made-up example for each kind of UCC math assessment question a calculation can answer. |
 | `apps/web` | Vite + React 19 + Tailwind v4 app, installable as a PWA. |
+| `apps/web/src/model/results.ts`, `setup.ts` | Reading an assessment results file, and setting a missed question up without a companion. |
+| `apps/web/src/ui/TestPicture.tsx` | The assessment questions' pictures, drawn from the data in the results file. |
 | `apps/web/src/engine` | The Pyodide worker and its client (4 KB request cap, 10 s timeout, restart on failure). |
 | `apps/web/src/model` | The problem model, revisions (stale results are never shown as verified), and IndexedDB storage. |
 | `apps/web/src/ui` | The four cards and the pictures. |

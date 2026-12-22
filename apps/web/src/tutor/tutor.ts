@@ -7,7 +7,7 @@ import type { Problem } from "../model/types";
 import { applyFrame, parseFrame, type FrameProposal } from "./frame";
 import { allowedFrom, answerNumbers, guard, requestNumbers, ungrounded } from "./guard";
 import type { ChatMessage, ChatReply, ChatRequest } from "./meta";
-import { contextBlock, developerPrompt, type Share, type TutorMode } from "./prompt";
+import { contextBlock, developerPrompt, testNumbers, type Share, type TutorMode } from "./prompt";
 import { CALCULATE, DRAW_ON_BOARD, PROPOSE_FRAME, normalizeKnowns, normalizeSteps } from "./tools";
 import { applyDrawActions } from "./boardview";
 import { EMPTY_SKETCH, type Sketch } from "../model/sketch";
@@ -67,9 +67,10 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
   let drawing: Sketch | undefined;
   const drawn: string[] = [];
   const trusted: string[] = [ask, JSON.stringify(p.knowns.map((k) => k.value))];
-  if (share.issue) trusted.push(p.issue); // the user's own numbers, in their own words
+  if (share.issue) trusted.push(p.issue, testNumbers(p.fromTest)); // the user's own numbers, in their own words
   if (share.files !== false)
     for (const a of p.attachments ?? []) trusted.push(a.kind === "text" ? a.data.slice(0, 4000) : a.reading ?? ""); // what their photos and files show
+  if (p.fromTest && mode === "check") trusted.push(p.fromTest.correct);
   if (engine && mode !== "hint") trusted.push(JSON.stringify(engine));
   let frame: TutorTurn["frame"];
   let frameError: string | undefined;
@@ -85,7 +86,8 @@ export async function runTurn(p: Problem, mode: TutorMode, question: string, sha
     const calls = r.message.tool_calls ?? [];
     if (!calls.length) {
       const allowed = allowedFrom(...trusted);
-      const forbidden = mode === "hint" && engine ? answerNumbers(engine.answer.value, allowed) : undefined;
+      const right = engine?.answer.value ?? p.fromTest?.correct;
+      const forbidden = mode === "hint" && right ? answerNumbers(right, allowed) : undefined;
       const teaching = mode === "hint" || mode === "frame" || mode === "draw"; // tiny made-up cases are allowed
       const g = guard(r.message.content ?? "", allowed, forbidden, teaching ? 12 : 3);
       // An empty answer (often the model's reasoning used up its budget) is said, not shown blank.
