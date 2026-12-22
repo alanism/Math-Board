@@ -3,7 +3,9 @@
 // These are only proposals. The engine works each one out, and it's used only when the engine's
 // answer is the test's answer; anything less sure is left for the user or the companion.
 import type { EngineRequest, EngineResponse } from "../engine/protocol";
-import { matchesTest } from "./results";
+import { agrees } from "./results";
+import { fromPicture } from "./setupPicture";
+import { fromWords } from "./setupWords";
 import { toRequest } from "./plan";
 import type { FromTest, Known, PlanStep, Problem } from "./types";
 
@@ -67,7 +69,7 @@ export function proposals(q: FromTest): Setup[] {
   const working = lines.filter((l) => new RegExp(`^${MATH.source}$`).test(l) && hasSign(l));
   if (working.length === 1) out.push(fromMath(working[0]));
 
-  out.push(...shapes(q, par));
+  out.push(...shapes(q, par), ...fromPicture(q), ...fromWords(q));
   const seen = new Set<string>();
   return out.filter((s): s is Setup => {
     const key = JSON.stringify(s);
@@ -114,7 +116,10 @@ function shapes(q: FromTest, par: Record<string, unknown>): Setup[] {
 export async function setUp(q: FromTest, evaluate: (r: EngineRequest) => Promise<EngineResponse>): Promise<Setup | null> {
   for (const s of proposals(q)) {
     const r = await evaluate(toRequest({ ...s, id: "setup", rev: 0 } as Problem));
-    if (r.ok && matchesTest(r.answer.value, q.correct, q.question)) return s;
+    if (!r.ok) continue;
+    // These answer with the number of a choice, so the number itself is what has to match.
+    const byNumber = ["check_rules", "check_steps"].includes(s.steps[s.steps.length - 1].op);
+    if (byNumber ? r.answer.value === q.correct.trim() : agrees(r.answer.value, q)) return s;
   }
   return null;
 }
