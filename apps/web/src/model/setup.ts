@@ -1,5 +1,5 @@
 // Set a missed test question up on the board without a companion, when its own words or picture
-// say exactly what to work out: "Compute 2.5 + 1.75", "9 = ? + 4", a circle with its radius.
+// say exactly what to work out: "Compute 84.5 + 17.25", "63 = ? + 48", a circle with its radius.
 // These are only proposals. The engine works each one out, and it's used only when the engine's
 // answer is the test's answer; anything less sure is left for the user or the companion.
 import type { EngineRequest, EngineResponse } from "../engine/protocol";
@@ -22,7 +22,7 @@ const MATH = /[\d?(\[√−-][\d\s?.,()[\]+−×÷*/^√=⁰¹²³⁴⁵⁶⁷�
 const tidy = (t: string) => t.trim().replace(/[.,]+$/, "").trim();
 const hasSign = (t: string) => /[\d)\]⁰-⁹]\s*[+−×÷*/^-]\s*[([√−\-\d]|√/.test(t);
 
-/** "3 + 4 = 5 + ?" or "2/5 + 1/5 = ?": something to add up, or a missing number to find. */
+/** "17 + 26 = 31 + ?" or "2/5 + 1/5 = ?": something to add up, or a missing number to find. */
 function fromMath(raw: string): Setup | null {
   let t = tidy(raw).replace(/^\?\s+(?=[\d?(√−-])/, ""); // the end of the sentence before
   if ((t.match(/\?/g)?.length ?? 0) > 1 && /[\d)?]\?$/.test(t)) t = t.slice(0, -1); // the question's own "?"
@@ -43,7 +43,7 @@ export function proposals(q: FromTest): Setup[] {
   const asked = /\b(?:compute|evaluate|what is|calculate|find)\s+(.+?)(?:\?|\.(?=\s|$)|$)/i.exec(text);
   if (asked && new RegExp(`^${MATH.source}$`).test(asked[1])) out.push(fromMath(asked[1]));
 
-  // "Solve for x: 3x + 1 = 10", "x + 4 = 9. What is x?"
+  // "Solve for x: 3x + 1 = 10", "x + 58 = 91. What is x?"
   const eq = new RegExp(`(?:^|[:.]\\s+)(${FORMULA}=${FORMULA})(?=[?]|\\s|$)`).exec(text);
   const letter = /(?:solve for|what is) ([a-z])\b/i.exec(text)?.[1];
   if (eq && letter && /[a-z]/.test(eq[1])) {
@@ -52,7 +52,7 @@ export function proposals(q: FromTest): Setup[] {
     if (letters.size === 1 && letters.has(letter)) out.push(one("solve_linear", `Solve for ${letter}`, letter, { equation }), one("solve_quadratic", `Solve for ${letter}`, letter, { equation }));
   }
 
-  // "f(x) = x² + 1. What is f(3)?", "y = 3x + 2 … when x = 8"
+  // "f(x) = x² + 46. What is f(12)?", "y = 14x + 33 … when x = 21"
   const rule = new RegExp(`(?:\\b[a-z]\\(([a-z])\\)|\\by) = (${FORMULA}?)(?=[.;,]?(?:\\s[A-Z]|$))`).exec(text);
   const at = /\bwhen ([a-z]) = (−?[\d./]+)|\bis [a-z]\((−?[\d./]+)\)/.exec(text);
   if (rule && at) {

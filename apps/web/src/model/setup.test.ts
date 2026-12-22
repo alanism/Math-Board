@@ -2,7 +2,7 @@
 // Every question and number here is made up for this file; none is from a real test.
 import { beforeAll, describe, expect, it } from "vitest";
 import { pyEngine } from "../test/pyodideEngine";
-import { agrees, choicesOf, matchesTest } from "./results";
+import { agrees, answersTest, choicesOf, correctAnswer, matchesTest, practised, toProblem } from "./results";
 import { proposals, setUp } from "./setup";
 import type { FromTest } from "./types";
 
@@ -22,10 +22,10 @@ const grid = (points: [string, number, number][]) => ({ kind: "coordinate_grid",
 
 describe("a picture that says what to work out", () => {
   it.each<[string, string, Record<string, unknown>, string[]]>([
-    ["How many minutes pass from the start time to the end time?", "47", { start_minutes: 8 * 60 + 35, end_minutes: 9 * 60 + 22 }, ["elapsed"]],
-    ["How many minutes past the hour does the clock show?", "55", { hour: 4, minutes: 55 }, ["read_scale"]],
-    ["How many milliliters of liquid are in the beaker?", "1125", { volume_ml: 1125, capacity_ml: 1500, tick_ml: 125 }, ["read_scale"]],
-    ["What is the angle measure in degrees?", "160", { angle_degrees: 160 }, ["read_scale"]],
+    ["How long is it between the two clocks, in minutes?", "47", { start_minutes: 8 * 60 + 35, end_minutes: 9 * 60 + 22 }, ["elapsed"]],
+    ["How far past the hour is it, in minutes?", "55", { hour: 4, minutes: 55 }, ["read_scale"]],
+    ["How much is in the beaker, in milliliters?", "1125", { volume_ml: 1125, capacity_ml: 1500, tick_ml: 125 }, ["read_scale"]],
+    ["How big is the angle, in degrees?", "160", { angle_degrees: 160 }, ["read_scale"]],
     ["What decimal does point A show?", "6.4", { kind: "number_line", min: 6, max: 7, tick_count: 11, points: [{ label: "A", tick: 4 }] }, ["read_scale"]],
     ["What length does the dot show?", "7.75", dots([0, 0, 0, 1, 0, 0, 0]), ["read_scale"]],
     ["How many ropes are at least 7 3/4 inches long?", "7", dots([2, 1, 0, 3, 0, 4, 0]), ["count_where"]],
@@ -46,7 +46,7 @@ describe("a picture that says what to work out", () => {
     ["What number goes in place of ?", "91", { columns: [{ a: "4", b: "13" }, { a: "28", b: "?" }], row_labels: ["Tins", "Cups"] }, ["scale"]],
     ["Find the missing numerator.", "5", { fields: { base_numerator: null, base_denominator: 11, scaled_numerator: 35, scaled_denominator: 77 } }, ["scale"]],
     ["65% of a number is 91. What is the number?", "140", { whole_label: "Whole: ?", segments: [{ from: 0, to: 65, label: "65% = 91" }] }, ["whole_from"]],
-    ["After regrouping the ones, how many tens are there?", "9", { tens: 7, ones: 26 }, ["place_value"]],
+    ["Trade the ones for tens: how many tens are there now?", "9", { tens: 7, ones: 26 }, ["place_value"]],
     ["How many more tiles must be added so the tiles show 0?", "14", { positive: 19, negative: 5 }, ["zero_pairs"]],
     ["How many figs are there?", "45", { tapes: [{ label: "figs", units: 5 }, { label: "nuts", units: 8 }], total_label: "Total: 117" }, ["ratio_share"]],
     ["How many marbles are in each bag?", "13", { bars: [{ label: "Marbles", segments: [{ label: "?" }, { label: "?" }, { label: "11" }] }], total_label: "37" }, ["subtract", "share"]],
@@ -60,7 +60,7 @@ describe("a picture that says what to work out", () => {
   });
 
   it("shows the numbers it read, named, and never one the picture doesn't have", async () => {
-    const s = await setUp(question("How many milliliters of liquid are in the beaker?", "1125", { volume_ml: 1125, capacity_ml: 1500, tick_ml: 125 }), evaluate);
+    const s = await setUp(question("How much is in the beaker, in milliliters?", "1125", { volume_ml: 1125, capacity_ml: 1500, tick_ml: 125 }), evaluate);
     expect(s?.knowns.map((k) => `${k.label}: ${k.value}${k.unit}`)).toEqual(["at the bottom: 0ml", "at the top mark: 1500ml", "spaces from bottom to top: 12", "spaces filled: 9"]);
   });
 
@@ -88,7 +88,7 @@ describe("words that follow a pattern", () => {
     ["What does it cost when n = 13?", "144", ["cost = 9n + 27"], "evaluate_at"],
     ["What is the hourly rate, in dollars?", "17", ["3 h: $92", "9 h: $194"], "slope"],
     ["How many people ride in the last bus?", "13", ["People: 97", "Seats on each bus: 28"], "left_over"],
-    ["Which number is the least? Enter the number of your choice.", "3", ["6.5", "−2", "−11.25", "0"], "compare"],
+    ["Which of these is the least? Enter the number of your choice.", "3", ["6.5", "−2", "−11.25", "0"], "compare"],
     ["Which factored expression is equivalent to 6x² + 42x? 1) 6x(x − 7)  2) 6x(x + 7)  3) x(x + 42). Enter the number of your choice.", "2", undefined, "factor"],
     ["The graph shows y = 2x − 9. Which ordered pair is a solution of this equation? 1) (3, 3)  2) (−1, 7)  3) (5, 1). Enter the number of your choice.", "3", undefined, "check_rules"],
     ["Lee's work is shown. In which step does the first mistake appear? Enter the step number.", "2", ["14 × 3 = 42", "42 − 17 = 35", "35 ÷ 5 = 7"], "check_steps"],
@@ -111,5 +111,27 @@ describe("the part of an answer a question asks for", () => {
     expect(agrees("60", q)).toBe(true);
     expect(agrees("2", q)).toBe(false);
     expect(choicesOf(question("Which? 1) 5(x + 1)  2) (x − 2) 3  3) x(x − 3). Enter the number of your choice.", "1"))).toEqual(["5(x + 1)", "(x − 2) 3", "x(x − 3)"]);
+  });
+});
+
+describe("practice on a missed question", () => {
+  const q = question("Which is the best estimate of 3 × 19? 1) 6  2) 60  3) 2. Enter the number of your choice.", "2");
+  it("counts a choice by its number or its words, and shows it with both", () => {
+    expect(answersTest("2", q)).toBe(true);
+    expect(answersTest("60", q)).toBe(true);
+    expect(answersTest("6", q)).toBe(false);
+    expect(correctAnswer(q)).toBe("2) 60");
+    const listed = { ...question("Which one?", "3"), choices: ["3", "9", "27"] };
+    expect(correctAnswer(listed)).toBe("1) 3");
+  });
+  it("says how far it got, and leaves the test's record as it was", () => {
+    const before = JSON.stringify(q);
+    const p = toProblem(q, "p");
+    expect(practised(p)).toBeNull();
+    expect(practised({ ...p, revealed: true })).toBe("looked");
+    expect(practised({ ...p, revealed: true, yourAnswer: "6" })).toBe("looked");
+    expect(practised({ ...p, yourAnswer: "60" })).toBe("solved");
+    expect(JSON.stringify(p.fromTest)).toBe(before);
+    expect(p.fromTest?.missed).toBe("blank");
   });
 });

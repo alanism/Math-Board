@@ -190,7 +190,9 @@ export const PARAM_FIELDS = {
 
 const OP_NAMES = Object.keys(OPS);
 const ALL_ROLES = [...new Set(Object.values(ROLES).flat())];
-const OP_LIST = Object.values(OPS).join("; ");
+/** The operations the engine has, for the companion's instructions. Not in the tools' own
+ *  descriptions: some tutor companies refuse one longer than 1,024 characters. */
+export const OPERATIONS_GUIDE = `The operations calculate has, each with its roles, then its settings after a semicolon: ${Object.values(OPS).join("; ")}.`;
 
 const known = {
   type: "object",
@@ -232,7 +234,7 @@ export const CALCULATE: ToolDef = {
     name: "calculate",
     description:
       `Exact calculator. You must use it for every number you state that isn't given. ` +
-      `List every number you use in 'knowns', then the 'steps'. Operations and their roles: ${OP_LIST}. ` +
+      `List every number you use in 'knowns', then the 'steps'. The operations and their roles are listed in your instructions. ` +
       `Example: knowns [{id:"flour",label:"flour",value:"300",unit:"g"},{id:"serves",label:"serves",value:"4",unit:"servings"},{id:"want",label:"cooking for",value:"6",unit:"servings"}], ` +
       `steps [{id:"s1",op:"scale",label:"flour for 6",inputs:[{role:"amount",ref:"flour"},{role:"from_count",ref:"serves"},{role:"to_count",ref:"want"}]}]. ` +
       `Returns each step's result, plain-language reasoning and working.`,
@@ -252,7 +254,7 @@ export const PROPOSE_FRAME: ToolDef = {
   function: {
     name: "propose_frame",
     description:
-      `Propose how to put the user's issue into math: the knowns, the unknown, and the steps, using only the operations listed for calculate. ` +
+      `Propose how to put the user's issue into math: the knowns, the unknown, and the steps, using only the operations listed in your instructions. ` +
       `The user reviews and accepts it on their board. Never invent a number: anything the issue doesn't give goes in 'missing'.`,
     parameters: {
       type: "object",

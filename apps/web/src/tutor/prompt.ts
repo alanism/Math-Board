@@ -5,6 +5,7 @@ import type { Mascot } from "../assistant/mascots";
 import { boardJson } from "./boardview";
 import { isTrial } from "../model/whatif";
 import { readingsBlock } from "./read";
+import { OPERATIONS_GUIDE } from "./tools";
 
 export type TutorMode = "ask" | "hint" | "check" | "frame" | "draw" | "start" | "homework" | "real";
 
@@ -46,7 +47,7 @@ export function persona(m?: Mascot): string {
 }
 
 export function developerPrompt(mode: TutorMode, m?: Mascot): string {
-  return [persona(m), TEACHING, MODE[mode]].filter(Boolean).join("\n\n");
+  return [persona(m), TEACHING, MODE[mode], OPERATIONS_GUIDE].filter(Boolean).join("\n\n");
 }
 
 /** Board text on one line, so a label can't pose as a new section of the instructions. */

@@ -8,7 +8,7 @@ import { FRAMES } from "../model/templates";
 import type { Known, Problem } from "../model/types";
 import { alreadyKept, amountText, backToOriginal, isTrial, keepComparison, locate, makeOriginal, requestFor, trials, tryAgain } from "../model/whatif";
 import { EMPTY_SKETCH, reconcile, type Sketch } from "../model/sketch";
-import { matchesTest, missedBecause, shortAnswer } from "../model/results";
+import { ASSESSMENT_URL, answersTest, correctAnswer, missedBecause, practised } from "../model/results";
 import { TestPicture } from "./TestPicture";
 import { Picture, type Handles, type Legend } from "./Picture";
 import { KeptList, WhatIf } from "./WhatIf";
@@ -149,8 +149,8 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
   // makes it a different question, so then the engine's answer counts.
   const test = p.fromTest;
   const byTest = test && !tried.length ? test : undefined;
-  const verdict = !p.yourAnswer ? null : byTest ? matchesTest(p.yourAnswer, byTest.correct, byTest.question) : data ? sameAnswer(p.yourAnswer, data.answer.value) : null;
-  const known = byTest ? shortAnswer(byTest.correct) : data?.answer.display; // what the answer is compared with
+  const verdict = !p.yourAnswer ? null : byTest ? answersTest(p.yourAnswer, byTest) : data ? sameAnswer(p.yourAnswer, data.answer.value) : null;
+  const known = byTest ? correctAnswer(byTest) : data?.answer.display; // what the answer is compared with
   const amountId = (knownId: string) => `amount-${p.id}-${knownId}`;
   const fillIn = (knownId: string) => {
     const el = document.getElementById(amountId(knownId));
@@ -472,7 +472,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             })}
           </ol>
         )}
-        {reveal && test && <p className="test-answer">The test's answer: <strong>{shortAnswer(test.correct)}</strong></p>}
+        {reveal && test && <p className="test-answer">The test's answer: <strong>{correctAnswer(test)}</strong></p>}
         {reveal && !shown && !(test && st.state === "empty") && <p className="pending">The working will appear when the numbers are checked.</p>}
 
         <div className="your-answer">
@@ -492,6 +492,11 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
           {verdict === false && <span className="no">not quite{reveal && known ? ` — ${byTest ? "the test's answer is" : "the engine gets"} ${known}` : ""}</span>}
           {verdict === null && p.yourAnswer?.trim() && known && <span className="pending">{reveal ? `compare it with ${known}` : "it may be right in another form: check my numbers to compare"}</span>}
         </div>
+        {test && practised(p) && (
+          <p className="try-fresh">
+            This was practice, so your test result stays as it was. To see if it sticks, <a href={ASSESSMENT_URL} target="_blank" rel="noreferrer">try a fresh one on the test</a>: {[test.test, test.grade ? `grade ${test.grade}` : test.grade === 0 ? "kindergarten" : "", test.standard].filter(Boolean).join(", ")}.
+          </p>
+        )}
         <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : fresh?.steps.length ? `Worked out so far by ${fresh.engine} · exact arithmetic` : ""}</p>
         <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} onAttach={onAttach} autoStart={autoStart} onAutoStartDone={onAutoStartDone} onDrew={(sk) => { onSketch(sk); setDrawOpen(true); setFitKey((k) => k + 1); }} />
       </Card>

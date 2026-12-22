@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { engine, type EngineStatus } from "./engine/client";
 import { applyResponse, edit, revKey, stateOf, toRequest } from "./model/plan";
 import { exportBoard, loadAll, loadSittings, parseImport, remove, save, saveSittings } from "./model/store";
-import { isResults, readResults, toProblem, withSitting, type Sitting } from "./model/results";
+import { isResults, practised, readResults, toProblem, withSitting, type Sitting } from "./model/results";
 import { isBoardLink, readBoardLink } from "./model/link";
 import { setUp } from "./model/setup";
 import { FRAMES, STARTERS, fromFrame, newId, type Frame } from "./model/templates";
@@ -442,7 +442,11 @@ export function App({ edition }: { edition: Edition }) {
       {resultsOpen && (
         <ResultsDialog
           sittings={sittings}
-          onBoard={(q) => !!problems?.some((p) => p.fromTest?.id === q.id)}
+          onBoard={(q) => {
+            const p = problems?.find((x) => x.fromTest?.id === q.id);
+            const got = p && practised(p);
+            return got === "solved" ? "solved in practice: try a fresh one" : got === "looked" ? "worked through: try a fresh one" : p ? "on your board" : "";
+          }}
           onAdd={(s) => keepSittings(withSitting(sittings, s))}
           onRemove={(id) => keepSittings(sittings.filter((s) => s.id !== id))}
           onOpen={openMissed}

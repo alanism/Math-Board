@@ -54,7 +54,7 @@ export function fromWords(q: FromTest): Setup[] {
     out.push(single(find === "start" ? "the fixed fee" : "the rate", { op: "slope", label: find === "start" ? "The cost before anything" : "How much more for each one", nums: [["x1", "first amount", costs[0][1]], ["y1", "first cost", costs[0][2]], ["x2", "second amount", costs[1][1]], ["y2", "second cost", costs[1][2]]], params: { find } }));
   }
 
-  // A rule and a value: "cost = 9n + 9 … when n = 9", "V = 200(0.75)^t … at t = 0".
+  // A rule and a value: "cost = 13n + 40 … when n = 11", "V = 640(0.85)^t … at t = 0".
   const rule = [...lines, ...text.split(/(?<=[.;,])\s/)].map((l) => /^(?:.*?\b)?(?:[A-Za-zŷ]+(?:\([a-z]\))?) = (.+)$/.exec(strip(l))?.[1]).find((e) => e && isExpr(e) && /[a-z]/.test(e) && !/[a-z]{2}/.test(e));
   const when = new RegExp(`\\b(?:when|at) ([a-z]) = (${NUM})`).exec(text) ?? (/\bis 0\?|studied 0 /.test(text) ? ["", /[a-z]/.exec(rule ?? "")?.[0] ?? "x", "0"] : null);
   if (rule && when) out.push(single(`the value when ${when[1]} = ${when[2]}`, { op: "evaluate_at", label: `Put ${when[2]} in for ${when[1]}`, params: { expr: rule, at: `${when[1]} = ${when[2]}` } }));

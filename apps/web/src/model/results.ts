@@ -208,6 +208,15 @@ export function choicesOf(q: FromTest): string[] {
   return [par.lines, par.items].flatMap((l) => (Array.isArray(l) ? l.slice(0, 12) : [])).filter((l): l is string => typeof l === "string").map((l) => l.replace(/^\d\) /, ""));
 }
 
+/** Where the test's answer is in the list. A results file can give a choice's words or its number. */
+function rightChoice(q: FromTest): number {
+  const choices = choicesOf(q);
+  const asWords = q.choices ? choices.findIndex((c) => c === q.correct) : -1;
+  if (asWords >= 0) return asWords;
+  const n = Number(q.correct);
+  return Number.isInteger(n) && n >= 1 && n <= choices.length ? n - 1 : -1;
+}
+
 /** Does an answer the engine worked out agree with the test's? For a list of choices the test
  *  only gives a place in the list, so the answer has to be one of the things on it. */
 export function agrees(answer: string, q: FromTest): boolean {
@@ -215,8 +224,30 @@ export function agrees(answer: string, q: FromTest): boolean {
   if (!choices.length) return matchesTest(answer, q.correct, q.question) === true;
   const one = partAsked(answer, q.question) ?? answer;
   const at = choices.findIndex((c) => sameAnswer(one, c.replace(/^[a-z]\([a-z]\) = /, "")) === true || c.endsWith(` the events are ${one}`));
-  return at >= 0 && String(at + 1) === q.correct.trim();
+  return at >= 0 && at === rightChoice(q);
 }
+
+/** Is what the user typed the test's answer? A choice counts by its number or its words. */
+export function answersTest(typed: string, q: FromTest): boolean | null {
+  const same = matchesTest(typed, q.correct, q.question);
+  return same !== true && choicesOf(q).length > 0 && agrees(typed, q) ? true : same;
+}
+
+/** The test's answer as shown: a choice with its words, not only its number. */
+export function correctAnswer(q: FromTest): string {
+  const at = rightChoice(q);
+  return at >= 0 ? `${at + 1}) ${choicesOf(q)[at]}` : shortAnswer(q.correct);
+}
+
+/** How far practice on a missed question has got. It stays on the board: the test isn't told. */
+export function practised(p: Problem): "solved" | "looked" | null {
+  if (!p.fromTest) return null;
+  if (p.yourAnswer && answersTest(p.yourAnswer, p.fromTest) === true) return "solved";
+  return p.revealed ? "looked" : null;
+}
+
+/** Where a fresh question comes from: the assessment itself, on its math tests. */
+export const ASSESSMENT_URL = "https://uncommoncore.web.app/assessmenttest?track=math";
 
 function decimal(t: string): { value: number; places: number } | null {
   const m = /^\s*([−-]?)(\d[\d,]*(?:\.(\d+))?|\.(\d+))(?:\/(\d+))?/.exec(t);

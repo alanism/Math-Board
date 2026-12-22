@@ -4,7 +4,7 @@
 // number is checked against what the user said or the engine calculated.
 import type { EngineRequest, EngineResponse } from "../engine/protocol";
 import { allowedFrom, guard, requestNumbers, ungrounded, wordsToDigits } from "../tutor/guard";
-import { CALCULATE } from "../tutor/tools";
+import { CALCULATE, OPERATIONS_GUIDE } from "../tutor/tools";
 import { EDIT_BOARD } from "../tutor/boardedit";
 import { toEngineRequest } from "../tutor/tutor";
 
@@ -16,13 +16,16 @@ export const VOICE_EDIT_BOARD = {
   ...EDIT_BOARD,
   function: {
     ...EDIT_BOARD.function,
-    description: "Use when the user gives a new number, corrects one, or asks you to change the board; not for answering questions. " + EDIT_BOARD.function.description + " Only say you changed the board after this tool says it worked.",
+    description: "Use when the user gives a new number, corrects one, or asks you to change the board; not for answering questions. " + EDIT_BOARD.function.description.replace("listed in your instructions", "listed for calculate") + " Only say you changed the board after this tool says it worked.",
   },
 };
 
+/** A call keeps its instructions short, so the operations are described on the tool. */
+const VOICE_CALCULATE = { ...CALCULATE, function: { ...CALCULATE.function, description: CALCULATE.function.description.replace("The operations and their roles are listed in your instructions. ", `${OPERATIONS_GUIDE} `) } };
+
 /** The voice tools as flat function definitions (`{type, name, description, parameters}`). */
 export function voiceTools(withBoard: boolean) {
-  return [CALCULATE, ...(withBoard ? [VOICE_EDIT_BOARD] : [])].map((t) => ({
+  return [VOICE_CALCULATE, ...(withBoard ? [VOICE_EDIT_BOARD] : [])].map((t) => ({
     type: "function" as const,
     name: t.function.name,
     description: t.function.description,

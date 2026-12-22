@@ -18,7 +18,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v.slice(0, 200) : 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const parts = (values: unknown[], label: string, unit = ""): Input[] => values.map((v, i) => ["parts", `${label} ${i + 1}`, v, unit] as const);
 
-/** "12 miles" as its number and its unit. */
+/** "35 miles" as its number and its unit. */
 function amount(v: unknown): [string, string] | null {
   const m = /([−-]?\d[\d,]*(?:\.\d+)?(?: \d+\/\d+|\/\d+)?)\s*(%|[a-zA-Z²³]+)?/.exec(text(v));
   return m ? [m[1], /^units?$/.test(m[2] ?? "") ? "" : m[2] ?? ""] : null;
@@ -39,7 +39,7 @@ function statistic(q: string): [find: string, words: string] | null {
   return null;
 }
 
-/** "at least 2 5/8", "longer than 4", "exactly 3 1/4", "equal 1.5" */
+/** "at least 9 1/2", "longer than 11", "exactly 12 3/4" */
 const condition = (q: string): string | null => {
   const m = /\b(at least|at most|exactly|equal|longer than|shorter than|more than|less than|greater than|taller than)\s+(\d+(?:\.\d+)?(?: \d+\/\d+|\/\d+)?)/.exec(q);
   return m && `${m[1] === "equal" ? "exactly" : m[1]} ${m[2]}`;
