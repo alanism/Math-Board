@@ -53,6 +53,20 @@ describe("the companion edits the board", () => {
     expect(r.change.want).toBe("cans to buy");
   });
 
+  it("a number the companion puts on the board is the original, traced to the user's words", () => {
+    const r = applyBoardEdits(empty, [{ do: "set_known", id: "rent", label: "rent", value: "1500", unit: "$", source: "rent is $1,500" }], allowedFrom("Our rent is $1,500 a month."));
+    expect(r.change.knowns[0]).toMatchObject({ value: "1500", original: "1500", source: "rent is $1,500" });
+    // A relabel leaves a what-if the user is trying as it is.
+    const trying = { ...empty, knowns: [{ ...r.change.knowns[0], value: "1800" }] };
+    const relabel = applyBoardEdits(trying, [{ do: "set_known", id: "rent", label: "monthly rent" }], ["1500"]);
+    expect(relabel.change.knowns[0]).toMatchObject({ label: "monthly rent", value: "1800", original: "1500" });
+  });
+
+  it("a number the user wrote as a word is theirs, not a guess", () => {
+    const r = applyBoardEdits(empty, [{ do: "set_known", id: "people", label: "people", value: "4", unit: "people" }], allowedFrom("Four of us went out for dinner."));
+    expect(r.change.knowns[0].assumed).toBeUndefined();
+  });
+
   it("checks steps against the engine's operations and what's on the board", () => {
     const board = applyBoardEdits(empty, [{ do: "set_known", id: "a", label: "a", value: "4", unit: "" }], ["4"]).change;
     const bad = applyBoardEdits(board, [{ do: "set_step", id: "s1", op: "times", label: "x", inputs: [{ role: "count", ref: "a" }, { role: "each", ref: "nope" }] }], []);

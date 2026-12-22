@@ -2,7 +2,7 @@
 // calculated. Anything else is hidden, and in hint mode the final answer is hidden too.
 import { sameNumber } from "../model/plan";
 
-const NUMBER = /(?<![\w.])-?\d[\d,]*(?:\.\d+)?(?:\/\d+)?(?:\s\d+\/\d+)?%?/g;
+const NUMBER = /(?<![\w.])[-−]?\d[\d,]*(?:\.\d+)?(?:\/\d+)?(?:\s\d+\/\d+)?%?/g;
 
 export interface GuardResult {
   text: string;
@@ -15,14 +15,15 @@ export function numbersIn(text: string): string[] {
 }
 
 function clean(n: string): string {
-  return n.replace(/%$/, "").replace(/,/g, "").trim();
+  return n.replace(/^−/, "-").replace(/%$/, "").replace(/,/g, "").trim();
 }
 
 /** Collect every number appearing in trusted text (user input, engine output). */
 export function allowedFrom(...sources: string[]): string[] {
   const out = new Set<string>();
+  // "Four of us" gives 4 just as "4 of us" does: number words in what the user wrote count too.
   for (const s of sources)
-    for (const n of numbersIn(s)) {
+    for (const n of new Set([...numbersIn(s), ...numbersIn(wordsToDigits(s))])) {
       out.add(clean(n));
       out.add(clean(n).replace(/^-/, "")); // "fell by 20%" is the engine's -20, said in words
     }
@@ -33,7 +34,7 @@ export function allowedFrom(...sources: string[]): string[] {
  *  tiny made-up cases a tutor uses to teach ("try 4 loaves first", 12).
  *  Numbers written as words ("four hundred sixty grams") get the same check: if the word
  *  form hides a number the digits pass didn't, the reply is shown with digits, masked. */
-export function guard(reply: string, allowed: string[], forbiddenAnswer?: string, smallMax = 3): GuardResult {
+export function guard(reply: string, allowed: string[], forbiddenAnswer?: string | string[], smallMax = 3): GuardResult {
   const digits = guardDigits(reply, allowed, forbiddenAnswer, smallMax);
   const spoken = wordsToDigits(reply);
   if (spoken === reply) return digits;
@@ -41,7 +42,8 @@ export function guard(reply: string, allowed: string[], forbiddenAnswer?: string
   return words.hidden.length > digits.hidden.length || (words.leakedAnswer && !digits.leakedAnswer) ? words : digits;
 }
 
-function guardDigits(reply: string, allowed: string[], forbiddenAnswer: string | undefined, smallMax: number): GuardResult {
+function guardDigits(reply: string, allowed: string[], forbiddenAnswer: string | string[] | undefined, smallMax: number): GuardResult {
+  const forbidden = typeof forbiddenAnswer === "string" ? [forbiddenAnswer] : forbiddenAnswer ?? [];
   const small = (n: string) => /^\d+$/.test(n) && Number(n) <= smallMax;
   const hidden: string[] = [];
   let leakedAnswer = false;
@@ -49,7 +51,7 @@ function guardDigits(reply: string, allowed: string[], forbiddenAnswer: string |
     // "4) Real-life twin:" or "2. Next": a list marker at the start of a line isn't a claim
     if (/^\d{1,2}$/.test(raw) && /(^|\n)[ \t]*$/.test(whole.slice(0, offset)) && /^[.)][ \t]/.test(whole.slice(offset + raw.length))) return raw;
     const n = clean(raw).replace(/^\$/, "");
-    if (forbiddenAnswer && sameNumber(n, forbiddenAnswer) === true) {
+    if (forbidden.some((f) => sameNumber(n, f) === true)) {
       leakedAnswer = true;
       hidden.push(raw);
       return "▢";
@@ -62,10 +64,20 @@ function guardDigits(reply: string, allowed: string[], forbiddenAnswer: string |
   return { text, hidden, leakedAnswer };
 }
 
+/** The numbers a hint must not give away. An answer like "10x + 14" hides its 10 and 14, except
+ *  numbers the user already has and the tiny ones that ordinary sentences need ("two numbers"). */
+export function answerNumbers(answer: string, given: string[]): string[] {
+  if (sameNumber(answer, answer) === true) return [answer];
+  return numbersIn(answer).map(clean).filter((n) => !["0", "1", "2"].includes(n) && !given.some((g) => sameNumber(n, g) === true));
+}
+
+/** The settings that carry numbers of the problem's own. */
+const WITH_NUMBERS = ["expr", "equation", "at", "sum", "move"];
+
 /** Every number a calculate request feeds the engine: the knowns' values and the numbers written
- *  inside an expression or equation. All of them must be grounded for the result to count. */
+ *  inside an expression, equation or move. All of them must be grounded for the result to count. */
 export function requestNumbers(req: { knowns: Record<string, { value: string }>; steps: { params?: Record<string, string> }[] }): string[] {
-  const inText = req.steps.flatMap((st) => [st.params?.expr ?? "", st.params?.equation ?? ""]).flatMap(numbersIn);
+  const inText = req.steps.flatMap((st) => WITH_NUMBERS.map((name) => st.params?.[name] ?? "")).flatMap(numbersIn);
   return [...Object.values(req.knowns).map((k) => k.value), ...inText];
 }
 

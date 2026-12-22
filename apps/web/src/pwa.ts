@@ -31,6 +31,12 @@ export function startPwa() {
   update = registerSW({
     immediate: true,
     onNeedRefresh() {
+      // In the native app a new version arrives with the package, so take it straight away,
+      // but only while the app is starting: never reload in the middle of someone's work.
+      if (isNativeApp() && performance.now() < 20_000) {
+        void applyUpdate();
+        return;
+      }
       updateReady = true;
       notify();
     },
@@ -44,8 +50,11 @@ export function onPwaChange(fn: Listener): () => void {
   };
 }
 
+/** The native Math Board app (apps/omarchy) says so in its user agent. */
+export const isNativeApp = () => /\bMathBoardApp\//.test(navigator.userAgent);
+
 export const isInstalled = () =>
-  window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  isNativeApp() || window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export const canPromptInstall = () => deferred !== null;
 

@@ -5,38 +5,13 @@
 // 3. Stream microphone audio; play the voice; run `calculate` locally when the model asks;
 //    guard every spoken number against what the user said or the engine calculated.
 import type { EngineRequest, EngineResponse } from "../engine/protocol";
-import { allowedFrom, guard, requestNumbers, ungrounded, wordsToDigits } from "../tutor/guard";
-import { CALCULATE } from "../tutor/tools";
-import { EDIT_BOARD } from "../tutor/boardedit";
-
-/** In a call, when to use the board tool lives in its description, not the instructions. */
-const VOICE_EDIT_BOARD = {
-  ...EDIT_BOARD,
-  function: {
-    ...EDIT_BOARD.function,
-    description: "Use when the user gives a new number, corrects one, or asks you to change the board; not for answering questions. " + EDIT_BOARD.function.description + " Only say you changed the board after this tool says it worked.",
-  },
-};
-import { toEngineRequest } from "../tutor/tutor";
 import type { AudioIO } from "./audio";
 import { floatToPcm16, fromBase64, pcm16ToFloat, toBase64, SAMPLE_RATE } from "./pcm";
-
-export type CallState = "idle" | "connecting" | "live" | "ended" | "failed";
-
-export interface Line {
-  id: string;
-  who: "you" | "tutor";
-  text: string;
-  final: boolean;
-  unchecked?: string[]; // numbers the tutor said that the engine never calculated
-  at: number; // when this line last changed
-}
+import type { CallState, Line, VoiceEvents, VoiceSession } from "./session";
+import { runVoiceTool, uncheckedNumbers, voiceTools, type BoardEditor } from "./tools";
 
 /** ElevenLabs voices add expression tags like "[excited]" to transcripts; they aren't words. */
 export const stripTags = (t: string) => t.replace(/\[[a-z][a-z ]{0,20}\]\s*/gi, "").trim();
-
-/** The companion's board edits during a call: applied to the latest board, one undo each. */
-export type BoardEditor = (actions: unknown, allowed: string[]) => Promise<{ applied: string[]; errors: string[]; values: string[]; check?: EngineResponse }>;
 
 export interface VoiceDeps {
   onBoardEdit?: BoardEditor;
@@ -55,13 +30,7 @@ export interface VoiceOptions {
   trusted: string[]; // numbers already on the board
 }
 
-export interface VoiceEvents {
-  onState: (s: CallState, detail?: string) => void;
-  onLines: (lines: Line[]) => void;
-  onCalculation: (count: number) => void;
-}
-
-export class VoiceCall {
+export class VoiceCall implements VoiceSession {
   private ws: WebSocket | null = null;
   private lines: Line[] = [];
   private raw = new Map<string, string>(); // transcript text as it streams, before tags are removed
@@ -129,7 +98,7 @@ export class VoiceCall {
           input: { format: { type: "audio/pcm", rate: SAMPLE_RATE }, turn_detection: { type: "semantic_vad", eagerness: "medium" } },
           output: { format: { type: "audio/pcm" }, voice: this.o.voice },
         },
-        tools: [CALCULATE, ...(this.deps.onBoardEdit ? [VOICE_EDIT_BOARD] : [])].map((t) => ({ type: "function", name: t.function.name, description: t.function.description, parameters: t.function.parameters })),
+        tools: voiceTools(!!this.deps.onBoardEdit),
       },
       expires_after: { anchor: "created_at", seconds: 600 },
     };
@@ -167,8 +136,8 @@ export class VoiceCall {
     const i = this.lines.findIndex((l) => l.id === id);
     // Spoken numbers arrive as words ("eight cans"); check them as numbers.
     const shown = who === "tutor" ? stripTags(text) : text;
-    const unchecked = who === "tutor" && final ? guard(wordsToDigits(shown), allowedFrom(...this.trusted.map(wordsToDigits))).hidden : undefined;
-    const next: Line = { id, who, text: shown, final, unchecked: unchecked?.length ? unchecked : undefined, at: Date.now() };
+    const unchecked = who === "tutor" && final ? uncheckedNumbers(shown, this.trusted) : undefined;
+    const next: Line = { id, who, text: shown, final, unchecked, at: Date.now() };
     this.lines = i < 0 ? [...this.lines, next] : this.lines.map((l, j) => (j === i ? next : l));
     this.ev.onLines(this.lines);
   }
@@ -230,36 +199,16 @@ export class VoiceCall {
   private async toolCall(callId: string, name: string, args: string) {
     if (this.handledCalls.has(callId)) return; // some servers send both events for one call
     this.handledCalls.add(callId);
-    let output: unknown;
-    if (name === "edit_board" && this.deps.onBoardEdit) {
-      try {
-        const res = await this.deps.onBoardEdit((JSON.parse(args) as { actions?: unknown }).actions, allowedFrom(...this.trusted.map(wordsToDigits)));
-        this.trusted.push(JSON.stringify(res.values)); // on the board, labelled where guessed
-        if (res.check?.ok) this.trusted.push(JSON.stringify(res.check));
-        const engine_check = !res.check ? "no steps yet" : res.check.ok ? { ok: true, answer: res.check.answer.display } : { ok: false, error: res.check.error, fix: "change the steps or units so the engine can calculate the board" };
-        output = { ok: res.errors.length === 0, applied: res.applied, errors: res.errors, engine_check };
-      } catch {
-        output = { ok: false, error: "The arguments were not valid JSON." };
-      }
-    } else if (name !== "calculate") output = { ok: false, error: "Unknown tool." };
-    else {
-      try {
-        const req = toEngineRequest(JSON.parse(args));
-        const res = await this.deps.evaluate(req);
-        // A result built on numbers nobody said proves nothing: don't let it make them "checked".
-        const loose = ungrounded(requestNumbers(req), allowedFrom(...this.trusted.map(wordsToDigits)));
-        if (res.ok) {
-          if (!loose.length) this.trusted.push(JSON.stringify(res));
-          this.calculations++;
-          this.lastCalcAt = Date.now();
-          this.ev.onCalculation(this.calculations);
-          const note = loose.length ? { unverified_inputs: loose, note: "These inputs are not the user's numbers, so this result is not checked. Ask the user for the real value instead of saying it." } : {};
-          output = { ok: true, answer: res.answer, steps: res.steps.map((s) => ({ label: s.label, result: s.result.display, say: s.say })), ...note };
-        } else output = res;
-      } catch {
-        output = { ok: false, error: "The arguments were not valid JSON." };
-      }
-    }
+    const output = await runVoiceTool(name, args, {
+      trusted: this.trusted,
+      evaluate: this.deps.evaluate,
+      onBoardEdit: this.deps.onBoardEdit,
+      onCalculated: () => {
+        this.calculations++;
+        this.lastCalcAt = Date.now();
+        this.ev.onCalculation(this.calculations);
+      },
+    });
     this.send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output: JSON.stringify(output) } });
     this.send({ type: "response.create" });
   }

@@ -527,5 +527,146 @@
    "3x = 15",
    "x = 15 ÷ 3 = 5"
   ]
- }
+ },
+ {
+  "name": "minus outside a square",
+  "request": {
+   "v": 1,
+   "steps": [
+    {
+     "op": "arithmetic",
+     "params": {
+      "expr": "-2^2"
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "value": "-4",
+   "unit": ""
+  },
+  "math": [
+   "−2 ^ 2 = −4"
+  ]
+ },
+ {
+  "name": "negative base inside brackets",
+  "request": {
+   "v": 1,
+   "steps": [
+    {
+     "op": "arithmetic",
+     "params": {
+      "expr": "(-2)^2"
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "value": "4",
+   "unit": ""
+  },
+  "math": [
+   "(−2) ^ 2 = 4"
+  ]
+ },
+ {
+  "name": "area divided by a side in another unit",
+  "request": {
+   "v": 1,
+   "steps": [
+    {
+     "op": "share",
+     "inputs": {
+      "total": {
+       "value": "12",
+       "unit": "m²"
+      },
+      "by": {
+       "value": "300",
+       "unit": "cm"
+      }
+     }
+    }
+   ]
+  },
+  "shape": "one step",
+  "answer": {
+   "value": "4",
+   "unit": "m"
+  },
+  "math": [
+   "12 ÷ 3 = 4"
+  ]
+ },
+ {
+  "name": "small nonzero products retain their exact value",
+  "request": {
+   "v": 1,
+   "knowns": {
+    "tiny": {
+     "value": "0.000000000000000000001",
+     "unit": ""
+    }
+   },
+   "steps": [
+    {
+     "id": "square",
+     "op": "times",
+     "inputs": {
+      "count": "#tiny",
+      "each": "#tiny"
+     }
+    },
+    {
+     "id": "cube",
+     "op": "times",
+     "inputs": {
+      "count": "#tiny",
+      "each": "#square"
+     }
+    }
+   ]
+  },
+  "shape": "2 steps",
+  "answer": {
+   "value": "1/1000000000000000000000000000000000000000000000000000000000000000",
+   "unit": ""
+  }
+ },
+  {"name": "powers come before a minus sign", "request": {"v": 1, "steps": [{"op": "arithmetic", "params": {"expr": "-7^2"}}]}, "shape": "one step", "answer": {"value": "-49"}},
+  {"name": "a root in simplest form", "request": {"v": 1, "steps": [{"op": "arithmetic", "params": {"expr": "√175"}}]}, "shape": "one step", "answer": {"display": "5√7 (about 13.229)"}, "math": ["√175 = 5√7"]},
+  {"name": "a fractional power", "request": {"v": 1, "steps": [{"op": "arithmetic", "params": {"expr": "27^(5/3)"}}]}, "shape": "one step", "answer": {"value": "243"}},
+  {"name": "a power then a division, not a fractional power", "request": {"v": 1, "steps": [{"op": "arithmetic", "params": {"expr": "7^3/9"}}]}, "shape": "one step", "answer": {"value": "343/9"}},
+  {"name": "open brackets and collect", "request": {"v": 1, "steps": [{"op": "simplify", "params": {"expr": "3(x + 4) + 7(2x + 5)"}}]}, "shape": "one step", "answer": {"display": "17x + 47"}},
+  {"name": "difference of squares", "request": {"v": 1, "steps": [{"op": "factor", "params": {"expr": "x² − 169"}}]}, "shape": "one step", "answer": {"display": "(x + 13)(x − 13)"}, "math": ["x² − 169 = (x + 13)(x − 13)"]},
+  {"name": "vertex form", "request": {"v": 1, "steps": [{"op": "complete_square", "params": {"expr": "−5x² − 30x − 38"}}]}, "shape": "one step", "answer": {"display": "−5(x + 3)² + 7"}},
+  {"name": "a function at a number", "request": {"v": 1, "steps": [{"op": "evaluate_at", "params": {"expr": "f(x) = 2x² − 9x − 6", "at": "x = 5"}}]}, "shape": "one step", "answer": {"value": "-1"}},
+  {"name": "two square roots", "request": {"v": 1, "steps": [{"op": "solve_quadratic", "params": {"equation": "x² = 169"}}]}, "shape": "one step", "answer": {"display": "x = 13 or x = −13"}},
+  {"name": "irrational roots stay exact", "request": {"v": 1, "steps": [{"op": "solve_quadratic", "params": {"equation": "x² − 6x + 2 = 0"}}]}, "shape": "one step", "answer": {"display": "x = 3 + √7 or x = 3 − √7"}},
+  {"name": "dividing by a negative flips the sign", "request": {"v": 1, "steps": [{"op": "solve_inequality", "params": {"equation": "−7x + 5 > 33"}}]}, "shape": "one step", "answer": {"display": "x < −4"}, "math": ["−7x + 5 > 33", "−7x > 28", "x < −4"]},
+  {"name": "two equations", "request": {"v": 1, "steps": [{"op": "solve_system", "params": {"equation": "7x + 2y = −10; 3x − y = −21"}}]}, "shape": "one step", "answer": {"display": "x = −4, y = 9"}},
+  {"name": "fractions in order", "request": {"v": 1, "steps": [{"op": "compare", "inputs": {"parts": [{"value": "5/9", "unit": ""}, {"value": "2/3", "unit": ""}, {"value": "3/7", "unit": ""}]}}]}, "shape": "one step", "answer": {"display": "3/7 < 5/9 < 2/3"}},
+  {"name": "round to the nearest thousand", "request": {"v": 1, "steps": [{"op": "round_to", "inputs": {"number": {"value": "47612", "unit": ""}}, "params": {"place": "thousand"}}]}, "shape": "one step", "answer": {"display": "48,000"}},
+  {"name": "estimate with easy numbers", "request": {"v": 1, "steps": [{"op": "estimate", "params": {"expr": "69.7 × 3.2"}}]}, "shape": "one step", "answer": {"value": "210", "display": "about 210"}},
+  {"name": "side of a square tile", "request": {"v": 1, "steps": [{"op": "root", "inputs": {"number": {"value": "2.89", "unit": "ft²"}}}]}, "shape": "one step", "answer": {"value": "1.7", "unit": "ft"}},
+  {"name": "a square root to the nearest tenth", "request": {"v": 1, "steps": [{"op": "root", "inputs": {"number": {"value": "53", "unit": ""}}, "params": {"place": "tenth"}}]}, "shape": "one step", "answer": {"value": "7.3", "display": "about 7.3"}},
+  {"name": "factor pairs", "request": {"v": 1, "steps": [{"op": "factors", "inputs": {"number": {"value": "52", "unit": ""}}}]}, "shape": "one step", "answer": {"value": "3", "display": "3 factor pairs"}, "math": ["52 = 2^2 × 13"]},
+  {"name": "a decimal that repeats", "request": {"v": 1, "steps": [{"op": "decimal_form", "inputs": {"number": {"value": "17/30", "unit": ""}}}]}, "shape": "one step", "answer": {"value": "17/30", "display": "0.5666… (the 6 repeats)"}},
+  {"name": "across zero", "request": {"v": 1, "steps": [{"op": "distance", "inputs": {"start": {"value": "-6.5", "unit": ""}, "end": {"value": "2.25", "unit": ""}}}]}, "shape": "one step", "answer": {"value": "8.75"}},
+  {"name": "half a rectangle", "request": {"v": 1, "steps": [{"op": "triangle_area", "inputs": {"base": {"value": "13", "unit": "cm"}, "height": {"value": "9", "unit": "cm"}}}]}, "shape": "one step", "answer": {"value": "58.5", "unit": "cm²"}},
+  {"name": "longest side of a right triangle", "request": {"v": 1, "steps": [{"op": "right_triangle", "inputs": {"side": {"value": "20", "unit": "m"}, "other": {"value": "21", "unit": "m"}}}]}, "shape": "one step", "answer": {"value": "29", "unit": "m"}, "math": ["20² + 21² = 841", "√841 = 29"]},
+  {"name": "area of a circle", "request": {"v": 1, "steps": [{"op": "circle", "inputs": {"radius": {"value": "23", "unit": "cm"}}}]}, "shape": "one step", "answer": {"value": "1661.06", "unit": "cm²"}, "math": ["3.14 × 23² = 1661.06"]},
+  {"name": "surface of a box", "request": {"v": 1, "steps": [{"op": "box", "inputs": {"length": {"value": "11", "unit": "cm"}, "width": {"value": "9", "unit": "cm"}, "height": {"value": "5.8", "unit": "cm"}}, "params": {"find": "surface"}}]}, "shape": "one step", "answer": {"value": "430", "unit": "cm²"}},
+  {"name": "a pyramid is a third of its prism", "request": {"v": 1, "steps": [{"op": "prism", "inputs": {"base": {"value": "91", "unit": ""}, "height": {"value": "15", "unit": ""}}, "params": {"shape": "pyramid"}}]}, "shape": "one step", "answer": {"value": "455"}},
+  {"name": "a cone is a third of its cylinder", "request": {"v": 1, "steps": [{"op": "round_solid", "inputs": {"radius": {"value": "7", "unit": "cm"}, "height": {"value": "27", "unit": "cm"}}, "params": {"shape": "cone"}}]}, "shape": "one step", "answer": {"value": "1384.74", "unit": "cm³"}},
+  {"name": "a ball", "request": {"v": 1, "steps": [{"op": "sphere", "inputs": {"radius": {"value": "7", "unit": "cm"}}}]}, "shape": "one step", "answer": {"display": "about 1,436.03 cm³"}},
+  {"name": "an hourly rate from two bills", "request": {"v": 1, "steps": [{"op": "slope", "inputs": {"x1": {"value": "3", "unit": "h"}, "y1": {"value": "145", "unit": "$"}, "x2": {"value": "7", "unit": "h"}, "y2": {"value": "285", "unit": "$"}}}]}, "shape": "one step", "answer": {"value": "35", "display": "$35 per hour"}},
+  {"name": "two moves in order", "request": {"v": 1, "steps": [{"op": "move_point", "inputs": {"x": {"value": "7", "unit": ""}, "y": {"value": "8", "unit": ""}}, "params": {"move": "translate 4 0; rotate 90 counterclockwise"}}]}, "shape": "one step", "answer": {"display": "(−8, 11)"}, "math": ["(7, 8) → (11, 8) → (−8, 11)"]},
+  {"name": "mean absolute deviation", "request": {"v": 1, "steps": [{"op": "summary", "inputs": {"parts": [{"value": "13", "unit": ""}, {"value": "15", "unit": ""}, {"value": "17", "unit": ""}, {"value": "19", "unit": ""}, {"value": "21", "unit": ""}]}, "params": {"find": "mad"}}]}, "shape": "one step", "answer": {"value": "2.4"}},
+  {"name": "a chance", "request": {"v": 1, "steps": [{"op": "probability", "inputs": {"ways": {"value": "7", "unit": ""}, "total": {"value": "16", "unit": ""}}}]}, "shape": "one step", "answer": {"value": "0.4375", "display": "7/16 (43.75%)"}},
+  {"name": "two dice that make 9", "request": {"v": 1, "steps": [{"op": "outcomes", "inputs": {"parts": [{"value": "6", "unit": ""}, {"value": "6", "unit": ""}]}, "params": {"sum": "9"}}]}, "shape": "one step", "answer": {"value": "4"}},
+  {"name": "one side of a ratio", "request": {"v": 1, "steps": [{"op": "ratio_share", "inputs": {"total": {"value": "91", "unit": "pets"}, "this": {"value": "8", "unit": ""}, "rest": {"value": "5", "unit": ""}}}]}, "shape": "one step", "answer": {"value": "56", "unit": "pets"}, "math": ["91 ÷ 13 = 7", "7 × 8 = 56"]}
 ]

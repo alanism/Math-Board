@@ -11,59 +11,16 @@ picture needs. Pictures are drawn only from these numbers.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from fractions import Fraction
 from math import ceil
 from typing import Callable
 
-from .numbers import approx_text, exact_text, friendly, part_words, times_words
+from .numbers import approx_text, friendly, part_words, times_words
+from .outcome import Outcome, OperationError, _countlike, _n, _same, _x, describe, singular
 from .quantity import Quantity, QuantityError, show
-from .units import NONE, Unit, by_symbol, parse_unit, side_of, square_of
-from . import expressions as _expr
-
-
-class OperationError(ValueError):
-    pass
-
-
-@dataclass
-class Outcome:
-    result: Quantity
-    say: list[str]
-    math: list[str]
-    kind: str
-    picture: dict = field(default_factory=dict)
-
-
-def _n(q: Quantity) -> str:
-    return q.text()
-
-
-def _x(value: Fraction) -> str:
-    return exact_text(value)
-
-
-def _same(a: Quantity, b: Quantity, why: str) -> Quantity:
-    try:
-        return b.to(a.unit)
-    except QuantityError as err:
-        raise OperationError(f"{why}: {err}") from None
-
-
-def singular(noun: str) -> str:
-    """'boxes' → 'box', 'cans' → 'can', 'berries' → 'berry', 'glass' stays 'glass'."""
-    low = noun.lower()
-    if low.endswith(("ses", "xes", "zes", "ches", "shes")) and len(noun) > 4:
-        return noun[:-2]
-    if low.endswith("ies") and len(noun) > 4:
-        return noun[:-3] + "y"
-    if low.endswith("s") and not low.endswith("ss") and len(noun) > 2:
-        return noun[:-1]
-    return noun
-
-
-def _countlike(q: Quantity) -> bool:
-    return q.unit.dim in ("count", "none")
+from .units import NONE, Unit, by_symbol, parse_unit, rate_of, side_of, square_of
+from . import algebra, data, expressions as _expr, number_sense, shapes, surds
 
 
 # --- operations -------------------------------------------------------------
@@ -220,7 +177,38 @@ def rectangle_area(length: Quantity, width: Quantity, **_: object) -> Outcome:
     )
 
 
+def _rate_table(one: Quantity, per_one: Quantity, many: Quantity, total: Quantity) -> dict:
+    """A rate as two rows of a proportion: 1 gallon goes 28 miles; 24 2/7 gallons go 680 miles."""
+    return {"type": "ratio_table", "rows": [{"count": one.as_json(), "amount": per_one.as_json()},
+                                            {"count": many.as_json(), "amount": total.as_json()}],
+            "factor": _x(many.value / one.value) if one.value else "?"}
+
+
+def _counted(unit: Unit, value: Fraction) -> Unit:
+    """'per panel' gives panels: 13 panels, but 1 panel."""
+    if unit.dim != "count" or not unit.symbol or value == 1 or unit.symbol.endswith("s"):
+        return unit
+    noun = unit.symbol
+    plural = noun[:-1] + "ies" if noun.endswith("y") and noun[-2:-1] not in "aeiou" else noun + ("es" if noun.endswith(("ch", "sh", "x")) else "s")
+    return Unit(plural, "count", unit.factor)
+
+
 def times(count: Quantity, each: Quantity, **_: object) -> Outcome:
+    # An amount at a rate: 24 2/7 gallons at $3.89 per gallon. Either input may be the rate.
+    if count.unit.dim == "rate" and each.unit.dim != "rate":
+        count, each = each, count
+    if each.unit.dim == "rate":
+        if not count.unit.compatible(each.unit.den):  # type: ignore[arg-type]
+            raise OperationError(f"{_n(each)} is for each {each.unit.den_text or each.unit.den.symbol}, so it needs {describe(each.unit.den)}, not {_n(count)}.")  # type: ignore[union-attr,arg-type]
+        amount = count.to(each.unit.den)  # type: ignore[arg-type]
+        total = Quantity(amount.value * each.value, each.unit.num)  # type: ignore[arg-type]
+        return Outcome(
+            total,
+            say=[f"{_n(amount)} at {_n(each)} is {_n(total)}."],
+            math=[f"{_x(amount.value)} × {_x(each.value)} = {_x(total.value)}"],
+            kind="a rate, in all",
+            picture=_rate_table(Quantity(Fraction(1), each.unit.den), Quantity(each.value, each.unit.num), amount, total),  # type: ignore[arg-type]
+        )
     if not _countlike(count):
         raise OperationError("The 'how many' should be a count, like 4 walls.")
     total = Quantity(count.value * each.value, each.unit)
@@ -236,16 +224,18 @@ def times(count: Quantity, each: Quantity, **_: object) -> Outcome:
 def share(total: Quantity, by: Quantity, **_: object) -> Outcome:
     if by.value == 0:
         raise OperationError("You can't share between 0.")
-    same_noun = total.unit.dim == "count" and by.unit.dim == "count" and total.unit.symbol == by.unit.symbol
-    if _countlike(by) and not same_noun:
-        each = Quantity(total.value / by.value, total.unit)
-        noun = singular(by.unit.symbol) if by.unit.dim == "count" and by.unit.symbol else "each"
+    # By a rate: 680 miles at 28 miles per gallon takes 24 2/7 gallons.
+    if by.unit.dim == "rate":
+        if not total.unit.compatible(by.unit.num):  # type: ignore[arg-type]
+            raise OperationError(f"{_n(by)} counts {describe(by.unit.num)}, so it can't divide {_n(total)}.")  # type: ignore[arg-type]
+        whole = total.to(by.unit.num)  # type: ignore[arg-type]
+        takes = Quantity(whole.value / by.value, _counted(by.unit.den, whole.value / by.value))  # type: ignore[arg-type]
         return Outcome(
-            each,
-            say=[f"Share {_n(total)} equally across {_n(by)}: {_n(each)} per {noun}."],
-            math=[f"{_x(total.value)} ÷ {_x(by.value)} = {_x(each.value)}"],
-            kind="sharing (per one)",
-            picture={"type": "sharing", "total": total.as_json(), "by": by.as_json(), "each": each.as_json()},
+            takes,
+            say=[f"At {_n(by)}, {_n(whole)} takes {_n(takes)}."],
+            math=[f"{_x(whole.value)} ÷ {_x(by.value)} = {_x(takes.value)}"],
+            kind="a rate: how much it takes",
+            picture=_rate_table(Quantity(Fraction(1), by.unit.den), Quantity(by.value, by.unit.num), takes, whole),  # type: ignore[arg-type]
         )
     if total.unit.dim == "area" and by.unit.dim == "length":
         side_unit = side_of(total.unit)
@@ -257,6 +247,28 @@ def share(total: Quantity, by: Quantity, **_: object) -> Outcome:
             math=[f"{_x(total.value)} ÷ {_x(by_c.value)} = {_x(side.value)}"],
             kind="missing side",
             picture={"type": "rectangle", "length": by_c.as_json(), "width": side.as_json(), "area": total.as_json()},
+        )
+    # Different kinds of thing make a rate: $45 for 12 gallons is $3.75 per gallon.
+    if (not _countlike(by) and total.unit.dim not in ("none", "rate")
+            and not total.unit.compatible(by.unit)):
+        per = Quantity(total.value / by.value, rate_of(total.unit, by.unit))
+        return Outcome(
+            per,
+            say=[f"{_n(total)} for {_n(by)} is {_n(per)}."],
+            math=[f"{_x(total.value)} ÷ {_x(by.value)} = {_x(per.value)}"],
+            kind="a rate: per one",
+            picture=_rate_table(Quantity(Fraction(1), by.unit), Quantity(per.value, total.unit), by, total),
+        )
+    same_noun = total.unit.dim == "count" and by.unit.dim == "count" and total.unit.symbol == by.unit.symbol
+    if _countlike(by) and not same_noun:
+        each = Quantity(total.value / by.value, total.unit)
+        noun = singular(by.unit.symbol) if by.unit.dim == "count" and by.unit.symbol else "each"
+        return Outcome(
+            each,
+            say=[f"Share {_n(total)} equally across {_n(by)}: {_n(each)} per {noun}."],
+            math=[f"{_x(total.value)} ÷ {_x(by.value)} = {_x(each.value)}"],
+            kind="sharing (per one)",
+            picture={"type": "sharing", "total": total.as_json(), "by": by.as_json(), "each": each.as_json()},
         )
     by_c = _same(total, by, "To see how many times one fits in the other, they must be the same kind of thing")
     ratio = total.value / by_c.value
@@ -320,6 +332,9 @@ class FractionResult(Quantity):
 
 def arithmetic(expr: str = "", **_: object) -> Outcome:
     try:
+        tree = _expr.parse(expr)
+        if surds.needs_roots(tree):
+            return surds.outcome(tree, expr)
         value, say, math, as_fractions = _expr.arithmetic(expr)
     except _expr.ExpressionError as err:
         raise OperationError(str(err)) from None
@@ -358,4 +373,9 @@ OPERATIONS: dict[str, tuple[Callable[..., Outcome], tuple[str, ...], tuple[str, 
     # homework: worked from text, no knowns needed
     "arithmetic": (arithmetic, (), ("expr",)),
     "solve_linear": (solve_linear, (), ("equation",)),
+    # homework topics, one module each
+    **number_sense.OPERATIONS,
+    **algebra.OPERATIONS,
+    **shapes.OPERATIONS,
+    **data.OPERATIONS,
 }

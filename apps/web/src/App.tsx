@@ -5,21 +5,33 @@ import { exportBoard, loadAll, parseImport, remove, save } from "./model/store";
 import { FRAMES, STARTERS, fromFrame, newId, type Frame } from "./model/templates";
 import type { Problem } from "./model/types";
 import { Board } from "./ui/Board";
-import { KeysDialog } from "./ui/KeysDialog";
 import { MascotAvatar, MascotPicker, ModeSwitch } from "./ui/MascotBar";
 import { InstallDialog } from "./ui/InstallDialog";
 import { DeskButton, DeskPicker } from "./ui/DeskPicker";
 import { MoreMenu } from "./ui/MoreMenu";
 import { IpadDialog, useLauncher } from "./ui/IpadDialog";
 import { StartDialog, type StartRequest } from "./ui/StartDialog";
+import { TalkButton } from "./ui/TalkButton";
 import type { AutoStart } from "./ui/TutorPanel";
 import { applyDesk } from "./model/desk";
 import { applyUpdate, hasUpdate, isInstalled, onPwaChange } from "./pwa";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type AiSettings } from "./tutor/keys";
+import { EditionContext, type Edition } from "./edition/edition";
+
+// Development runs effects twice (StrictMode): load, and seed a first visit, only once.
+let boardLoad: Promise<Problem[]> | null = null;
+const loadBoard = () =>
+  (boardLoad ??= loadAll().then(async (stored) => {
+    if (stored.length) return stored;
+    const list = STARTERS.map((id) => fromFrame(FRAMES.find((f) => f.id === id)!));
+    await Promise.all(list.map(save));
+    return list;
+  }));
 
 const WARMUP = fromFrame(FRAMES[0]); // recipe: 300 g for 4 → 450 g for 6
+const RECALC_MS = 40; // a change is recalculated at most this long after it's made
 
-export function App() {
+export function App({ edition }: { edition: Edition }) {
   const [problems, setProblems] = useState<Problem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [status, setStatus] = useState<EngineStatus>({ state: "loading" });
@@ -49,15 +61,11 @@ export function App() {
   const undoStack = useRef<Problem[]>([]);
   const redoStack = useRef<Problem[]>([]);
   const inFlight = useRef(new Set<string>());
+  const waitingSince = useRef(new Map<string, number>()); // problem id → first change not yet sent
 
   // Load the board from this device; first visit gets the starter problems.
   useEffect(() => {
-    loadAll().then(async (stored) => {
-      let list = stored;
-      if (list.length === 0) {
-        list = STARTERS.map((id) => fromFrame(FRAMES.find((f) => f.id === id)!));
-        await Promise.all(list.map(save));
-      }
+    void loadBoard().then((list) => {
       setProblems(list);
       setSelected(list[0]?.id ?? null);
     });
@@ -99,6 +107,9 @@ export function App() {
   }, []);
 
   // Recalculate every problem whose inputs changed. Stale answers are discarded by revision.
+  // Changes made in quick succession share one calculation, sent at most RECALC_MS after the
+  // first of them, so while a number is being dragged the picture keeps up with the hand
+  // instead of waiting for it to stop.
   useEffect(() => {
     if (!problems || status.state !== "ready") return;
     const timers: { t: ReturnType<typeof setTimeout>; key: string; sent: { v: boolean } }[] = [];
@@ -108,8 +119,11 @@ export function App() {
       if (inFlight.current.has(key)) continue;
       inFlight.current.add(key);
       const sent = { v: false };
+      const since = waitingSince.current.get(p.id) ?? Date.now();
+      waitingSince.current.set(p.id, since);
       const t = setTimeout(() => {
         sent.v = true;
+        waitingSince.current.delete(p.id);
         engine()
           .evaluate(toRequest(p))
           .then((resp) => {
@@ -124,7 +138,7 @@ export function App() {
               });
             });
           });
-      }, 120);
+      }, Math.max(0, RECALC_MS - (Date.now() - since)));
       timers.push({ t, key, sent });
     }
     return () => {
@@ -206,7 +220,7 @@ export function App() {
     setProblems((list) => [...(list ?? []), p]);
     setSelected(p.id);
     setFresh(p.id);
-    if (settings.metaKey || (r.voice && settings.elevenKey)) setAutoStart({ id: p.id, mode: r.homework ? "homework" : "start", voice: r.voice });
+    if (edition.canType(settings) || (r.voice && edition.canTalk(settings))) setAutoStart({ id: p.id, mode: r.homework ? "homework" : "start", voice: r.voice });
   };
 
   const addProblem = (frame: Frame) => {
@@ -262,7 +276,7 @@ export function App() {
         </button>
       )}
       <DeskButton current={settings.desk} onOpen={() => setPickingDesk(true)} />
-      {!isInstalled() && (
+      {edition.installable && !isInstalled() && (
         <button type="button" className="btn" onClick={() => setInstallOpen(true)}>Install</button>
       )}
       <button type="button" className="btn" onClick={doExport} disabled={!problems?.length}>Export</button>
@@ -286,31 +300,35 @@ export function App() {
       ? "Loading the math engine…"
       : status.state === "error"
         ? "Math engine problem"
-        : swReady && engineChecked
+        : swReady && engineChecked && edition.installable
           ? "Ready offline"
           : engineChecked
             ? "Math engine ready"
             : "Checking the math engine…";
 
   return (
+    <EditionContext.Provider value={edition}>
     <div className="app">
       <header className="topbar">
         <MascotAvatar settings={settings} onPick={() => setPickingMascot(true)} />
         <h1 className="brand">Math Board</h1>
-        <span className={`status status-${status.state}`} role="status" title={status.state === "ready" ? `started in ${status.coldMs} ms` : status.state === "error" ? status.error : undefined}>
+        <span className={`status status-${status.state}`} role="status" title={status.state === "ready" ? `${engineLabel} · started in ${status.coldMs} ms` : status.state === "error" ? status.error : engineLabel}>
           <span key={engineLabel} className="status-text">{engineLabel}</span>
         </span>
-        <ModeSwitch mode={settings.mode} onChange={(mode) => changeSettings({ mode })} />
+        {edition.modes && <ModeSwitch mode={settings.mode} onChange={(mode) => changeSettings({ mode })} />}
         <div className="topbar-actions">
+          <TalkButton
+            settings={settings}
+            onNeedKey={() => setKeysOpen(true)}
+            onNoProblem={() => startProblem({ text: "", attachments: [], homework: false, voice: true })}
+          />
           {hasUpdate() && (
             <button type="button" className="btn update" onClick={() => void applyUpdate()} title="A new version of Math Board is ready">
               Update ready · reload
             </button>
           )}
           <button type="button" className="btn btn-primary" onClick={() => setPicking(true)}>New problem</button>
-          <button type="button" className="btn" onClick={() => setKeysOpen(true)} title="Your Meta and ElevenLabs keys">
-            Keys{settings.metaKey ? "" : " ·"}
-          </button>
+          <edition.SetupButton settings={settings} onOpen={() => setKeysOpen(true)} />
           {/* Desk, Install, Export and Import: inline on a desktop, under More on an iPad */}
           <div className="topbar-extra">{extras}</div>
           <MoreMenu>{extras}</MoreMenu>
@@ -334,7 +352,7 @@ export function App() {
                   <span className="problem-meta">
                     {s === "empty"
                       ? `just started${p.attachments?.length ? ` · ${p.attachments.length} attached` : ""}`
-                      : `${p.steps.length > 1 ? `${p.steps.length} steps` : "one step"} · ${s === "verified" ? "checked" : s === "pending" ? "working…" : "needs a fix"}`}
+                      : `${p.steps.length > 1 ? `${p.steps.length} steps` : "one step"} · ${s === "verified" ? "checked" : s === "partial" ? "a number to fill in" : s === "pending" ? "working…" : "needs a fix"}${p.kept?.length ? ` · ${p.kept.length} kept` : ""}`}
                   </span>
                 </button>
                 <button type="button" className="delete" aria-label={`Delete ${p.title}`} onClick={() => deleteProblem(p.id)}>×</button>
@@ -348,7 +366,7 @@ export function App() {
             <Board
               key={current.id}
               problem={current}
-              onEdit={(change) => update(current.id, (p) => edit(p, change), true)}
+              onEdit={(change, undoable = true) => update(current.id, (p) => edit(p, change), undoable)}
               onView={(change) => update(current.id, (p) => ({ ...p, ...change, updatedAt: Date.now() }), false)}
               onSketch={(sketch) => update(current.id, (p) => ({ ...p, sketch, updatedAt: Date.now() }), true)}
               onKeep={(change) => update(current.id, (p) => ({ ...p, ...change, updatedAt: Date.now() }), true)}
@@ -371,7 +389,7 @@ export function App() {
       {pickingDesk && <DeskPicker current={settings.desk} onPick={(desk) => changeSettings({ desk })} onClose={() => setPickingDesk(false)} />}
       {pickingMascot && <MascotPicker current={settings.mascot} onPick={(mascot) => changeSettings({ mascot })} onClose={() => setPickingMascot(false)} />}
       {keysOpen && (
-        <KeysDialog
+        <edition.SetupDialog
           settings={settings}
           onSave={(s) => {
             setSettings(s);
@@ -381,6 +399,7 @@ export function App() {
         />
       )}
     </div>
+    </EditionContext.Provider>
   );
 }
 

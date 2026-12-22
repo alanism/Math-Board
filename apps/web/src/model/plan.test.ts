@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EngineOk } from "../engine/protocol";
-import { applyResponse, edit, revKey, sameNumber, stateOf } from "./plan";
+import type { EngineOk, EnginePartial } from "../engine/protocol";
+import { applyResponse, edit, revKey, sameNumber, shownResult, stateOf } from "./plan";
 import { exportBoard, parseImport } from "./store";
 import { FRAMES, fromFrame } from "./templates";
 
@@ -13,6 +13,18 @@ const ok = (rev: string, value: string): EngineOk => ({
   knowns: [],
   steps: [],
   answer: { step: "answer", label: "x", value, unit: "g", display: `${value} g` },
+});
+
+const partial = (rev: string): EnginePartial => ({
+  ok: false,
+  partial: true,
+  engine: "test",
+  rev,
+  error: "Still needed: Cooking for.",
+  needs: [{ id: "cooking_for", label: "Cooking for", problem: null }],
+  knowns: [],
+  steps: [],
+  waiting: [{ id: "answer", op: "scale", label: "Flour for the new size", needs: ["cooking_for"] }],
 });
 
 describe("only current results are verified", () => {
@@ -33,6 +45,52 @@ describe("only current results are verified", () => {
     p = applyResponse(p, ok(oldKey, "450")); // older answer lands last: ignored
     const s = stateOf(p);
     expect(s.state === "verified" && s.data.answer.value).toBe("600");
+  });
+
+  it("while recalculating, the last picture stays on show but is never verified", () => {
+    let p = fromFrame(FRAMES[0]);
+    const k1 = revKey(p);
+    p = edit(p, {});
+    const k2 = revKey(p);
+    p = edit(p, {}); // a drag: the engine is two edits behind
+    expect(shownResult(p)).toBeUndefined(); // nothing computed yet
+    p = applyResponse(p, ok(k1, "450"));
+    expect(stateOf(p).state).toBe("pending");
+    expect(shownResult(p)).toMatchObject({ stale: true, data: { answer: { value: "450" } } });
+    p = applyResponse(p, ok(k2, "500"));
+    expect(shownResult(p)).toMatchObject({ stale: true, data: { answer: { value: "500" } } });
+    p = applyResponse(p, ok(k1, "450")); // an older one arriving late doesn't replace a newer one
+    expect(shownResult(p)?.data).toMatchObject({ answer: { value: "500" } });
+    p = applyResponse(p, ok(revKey(p), "550"));
+    expect(shownResult(p)).toMatchObject({ stale: false, data: { answer: { value: "550" } } });
+    expect(stateOf(p).state).toBe("verified");
+  });
+
+  it("an error for the current inputs shows no picture, not an old one", () => {
+    let p = fromFrame(FRAMES[0]);
+    p = applyResponse(p, ok(revKey(p), "450"));
+    p = edit(p, {});
+    p = applyResponse(p, { ok: false, rev: revKey(p), error: "You can't scale from 0" });
+    expect(shownResult(p)).toBeUndefined();
+  });
+
+  it("a blank number gives a partial result: drawn, never verified", () => {
+    let p = fromFrame(FRAMES[0]);
+    p = applyResponse(p, partial(revKey(p)));
+    expect(stateOf(p).state).toBe("partial");
+    expect(shownResult(p)).toMatchObject({ stale: false, data: { partial: true } });
+    expect(p.error).toBeUndefined();
+    p = edit(p, {}); // filling it in: the partial picture stays up, faded, until the answer lands
+    expect(shownResult(p)).toMatchObject({ stale: true, data: { partial: true } });
+    p = applyResponse(p, ok(revKey(p), "450"));
+    expect(stateOf(p).state).toBe("verified");
+  });
+
+  it("a result for another problem is never kept", () => {
+    let p = fromFrame(FRAMES[0]);
+    p = edit(p, {});
+    p = applyResponse(p, ok(`someone-else:${p.rev - 1}`, "999"));
+    expect(p.result).toBeUndefined();
   });
 
   it("a failed recalculation removes the old verified mark", () => {

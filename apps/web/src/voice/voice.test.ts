@@ -6,7 +6,8 @@ import type { EngineRequest, EngineResponse } from "../engine/protocol";
 import { pyEngine } from "../test/pyodideEngine";
 import type { AudioIO } from "./audio";
 import { fromBase64, floatToPcm16, pcm16ToFloat, toBase64 } from "./pcm";
-import { VoiceCall, type CallState, type Line } from "./realtime";
+import { VoiceCall } from "./realtime";
+import type { CallState, Line } from "./session";
 // @ts-expect-error plain JS test server
 import { startMockEleven } from "../../../../scripts/mock-eleven.mjs";
 

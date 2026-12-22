@@ -1,8 +1,9 @@
 # Notes for coding agents
 
 - **Build plan:** `~/Documents/math-board_kanban.html`. Each task has a lead hero card. Update the board with the `enochian-build-board` skill: extract it, edit the JSON, then render it again.
-- **Gate:** `npm test` must pass. It runs pytest, builds and stages the wheel, typechecks, and runs vitest, which includes running the shipped wheel inside Pyodide.
-- **Numbers:** they only come from `ucc-math`. The UI and any model must never do arithmetic for display. Add new math as an operation in `packages/ucc-math/src/ucc_math/operations.py`, with named roles. Every operation explains itself in plain sentences first (`say`) and in symbols second (`math`), and returns the numbers its picture needs.
+- **Gate:** `npm test` must pass. It runs pytest, builds and stages the wheel, typechecks, and runs vitest, which includes running the shipped wheel inside Pyodide. Before a merge, run `npm run check`: it adds the launcher tests, the production build and the Content Security Policy check.
+- **No GitHub Actions:** checks run on your own machine. Do not add workflows or other paid automation.
+- **Numbers:** they only come from `ucc-math`. The UI and any model must never do arithmetic for display. Add new math as an operation, with named roles, in the module for its topic in `packages/ucc-math/src/ucc_math/`: `operations.py` (everyday amounts, rates and percents), `number_sense.py`, `algebra.py`, `shapes.py` or `data.py`. Then list it in `OPS`, `ROLES` and `PARAMS` in `apps/web/src/tutor/tools.ts` (a test compares the two) and give any new picture type a drawing in `apps/web/src/ui/MathPicture.tsx`. Every operation explains itself in plain sentences first (`say`) and in symbols second (`math`), and returns the numbers its picture needs.
 - **Revisions:** any input change bumps `rev`. A result is applied only when its `rev` matches the current one (`model/plan.ts`). Imports drop results so they are recalculated.
 - **Product rules:** bring your own keys. No server, no database, no accounts, no in-app disclaimers or gates. The audience is any adult.
-- **Golden fixtures:** add new cases to `packages/ucc-math/tests/fixtures/golden.json`. Both test runners read that file.
+- **Golden fixtures:** add new cases to `packages/ucc-math/tests/fixtures/golden.json`. Both test runners read that file. `assessment_types.json` beside it has one made-up example for each kind of question on the UCC math assessments. This repository is public, so never paste a real assessment question or answer into it.

@@ -6,6 +6,7 @@ import type { EngineOk } from "../engine/protocol";
 import { EMPTY_SKETCH, MAX_STROKES, bbox, decimate, eraseStroke, moveStroke, outline, pathData, upsertLabel, UNKNOWN_REF, type Sketch, type Stroke } from "../model/sketch";
 import { newId } from "../model/templates";
 import type { Problem } from "../model/types";
+import { isTrial } from "../model/whatif";
 
 const r = (n: number) => Math.round(n);
 
@@ -15,7 +16,8 @@ export function boardJson(p: Problem, engine: EngineOk | undefined, includeAnswe
   return {
     title: p.title,
     issue: p.issue,
-    knowns: p.knowns.map((k) => ({ id: k.id, label: k.label, value: k.value, unit: k.unit })),
+    // A what-if being tried says so: value is the number tried, original what the problem gives.
+    knowns: p.knowns.map((k) => ({ id: k.id, label: k.label, value: k.value, unit: k.unit, ...(isTrial(k) ? { original: k.original } : {}) })),
     unknown: p.want,
     plan: p.steps.map((s) => ({ id: s.id, op: s.op, label: s.label })),
     engine: engine

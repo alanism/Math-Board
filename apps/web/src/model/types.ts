@@ -1,4 +1,4 @@
-import type { EngineOk, OpName } from "../engine/protocol";
+import type { EngineOk, EnginePartial, OpName, Worked } from "../engine/protocol";
 import type { Sketch } from "./sketch";
 
 /** Something the user knows: a number with a unit and a name. */
@@ -9,6 +9,8 @@ export interface Known {
   unit: string;
   hint?: string; // what this number means in the problem, e.g. "where it started"
   assumed?: boolean; // a best guess the companion made, not a number the user gave: change it if you know better
+  original?: string; // the number the problem gives; a different value on the board is a what-if being tried
+  source?: string; // the words in the problem that give it, e.g. "300 g of flour", so it can be found there
 }
 
 /** A photo, a PDF page or a text file the user added to a problem. */
@@ -39,16 +41,28 @@ export interface Problem {
   want: string; // Concept card: what we are trying to find
   steps: PlanStep[];
   rev: number; // increases on every input change
-  result?: { rev: number; data: EngineOk };
+  result?: { rev: number; data: Worked }; // whole, or as much as the filled-in numbers allow
   error?: { rev: number; message: string; step?: string };
   yourAnswer?: string;
   revealed?: boolean; // user asked to check: show results on the picture and the working
   sketch?: Sketch; // the user's own drawing
   notes?: TutorNote[]; // tutor replies the user chose to keep
   attachments?: Attachment[]; // photos and files: a worksheet, a quote, a receipt, a graded quiz
+  kept?: KeptComparison[]; // what-ifs the user kept, with their reason: the decision stays with the working
   hintsShown: number;
   createdAt: number;
   updatedAt: number;
+}
+
+/** A what-if the user kept: the board as it was being tried, and why. Both answers (the
+ *  original numbers and the tried ones) are worked out again from these inputs when shown,
+ *  like every other number on the board. */
+export interface KeptComparison {
+  id: string;
+  at: number;
+  note: string; // the user's reason, optional
+  knowns: Known[]; // as tried; each known's original is the other side
+  steps: PlanStep[];
 }
 
 export interface TutorNote {
@@ -62,6 +76,7 @@ export interface TutorNote {
 export type ProblemState =
   | { state: "empty" } // no plan yet: just started by talking or typing
   | { state: "verified"; data: EngineOk }
+  | { state: "partial"; data: EnginePartial } // some numbers are blank: what follows from the rest
   | { state: "pending" }
   | { state: "error"; message: string; step?: string };
 
