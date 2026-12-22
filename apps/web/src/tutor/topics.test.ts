@@ -30,7 +30,7 @@ describe("the companion and the engine agree on the operations", () => {
   it("offers every operation with the engine's roles and settings", () => {
     const dir = join(repo, "packages/ucc-math/src/ucc_math");
     const table = new Map<string, { roles: string[]; params: string[] }>();
-    for (const file of ["operations", "number_sense", "algebra", "shapes", "data"]) {
+    for (const file of ["operations", "number_sense", "algebra", "shapes", "data", "relations", "reading", "patterns", "figures"]) {
       const source = readFileSync(join(dir, `${file}.py`), "utf8");
       for (const m of source.matchAll(/"(\w+)": \(\w+, \(([^)]*)\), \(([^)]*)\)\)/g)) {
         const names = (t: string) => [...t.matchAll(/"(\w+)"/g)].map((x) => x[1]);

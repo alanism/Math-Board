@@ -3,19 +3,12 @@
 // whatever gives the answer away stays "?" until the user asks to check. The arithmetic here
 // only decides where on the page a mark goes.
 import type { ReactNode } from "react";
-import type { Picture as PictureData, QuantityOut } from "../engine/protocol";
-import { BLUE, Frame, GREEN, INK, MARK, PAD, PAPER, SOFT, Text, W } from "./pictureKit";
+import type { Picture as PictureData } from "../engine/protocol";
+import { BLUE, Frame, GREEN, INK, MARK, PAD, PAPER, SOFT, Text, W, num, said, val } from "./pictureKit";
+import { QuestionPicture } from "./QuestionPicture";
 
 const YELLOW = "var(--ll-sticky-yellow)";
 const PINK = "var(--ll-sticky-pink)";
-
-/** "33.5 1/3" never reaches a coordinate: engine values are "5", "0.25" or "4096/3". */
-const num = (v: unknown): number => {
-  const [a, b] = String(v).split("/");
-  return Number(a) / (b ? Number(b) : 1);
-};
-const val = (q: unknown) => num((q as QuantityOut | undefined)?.value ?? 0);
-const said = (q: unknown) => (q as QuantityOut | undefined)?.display ?? "";
 
 interface Mark { value: string; label: string; dot?: boolean; answer?: boolean }
 interface Point { x: string; y: string; label: string; answer?: boolean }
@@ -133,6 +126,7 @@ export function MathPicture({ data, reveal, title }: { data: PictureData; reveal
       const s = Math.min(260 / b, 140 / h);
       const [w, t] = [b * s, h * s];
       const long = data.find === "long";
+      if (data.find === "ratio") return <SideRatio data={data} reveal={reveal} title={title} w={w} t={t} />;
       return (
         <Frame h={t + 62} title={title}>
           <path d={`M${PAD + 60} 16 V${16 + t} H${PAD + 60 + w} Z`} fill={BLUE} stroke={INK} strokeWidth={1.8} />
@@ -146,6 +140,19 @@ export function MathPicture({ data, reveal, title }: { data: PictureData; reveal
     case "circle": {
       const r = 66;
       const [cx, cy] = [PAD + r + 4, r + 16];
+      if (data.find === "radius" || data.find === "across") {
+        const around = data.known === "around";
+        const across = data.find === "across";
+        return (
+          <Frame h={r * 2 + 34} title={title}>
+            <circle cx={cx} cy={cy} r={r} fill={around ? PAPER : BLUE} stroke={INK} strokeWidth={around ? 3.5 : 1.6} />
+            <line x1={across ? cx - r : cx} y1={cy} x2={cx + r} y2={cy} stroke={MARK} strokeWidth={2.4} />
+            <circle cx={cx} cy={cy} r={2.6} fill={INK} />
+            <Text x={cx + r + 24} y={cy - 8}>{around ? "all the way round" : "inside"}: {said(data.given)}</Text>
+            <Text x={cx + r + 24} y={cy + 18} fill={MARK}>{across ? "straight across" : "middle to edge"}: {hidden(said(data.result))}</Text>
+          </Frame>
+        );
+      }
       const area = data.find === "area";
       return (
         <Frame h={r * 2 + 34} title={title}>
@@ -173,12 +180,14 @@ export function MathPicture({ data, reveal, title }: { data: PictureData; reveal
       const step = Math.min(14, 120 / tall);
       const base = 20 + tall * step;
       const shown = marks.filter((m) => reveal || !m.answer);
+      const picked = new Set((data.chosen as string[] | undefined)?.map(Number));
       return (
-        <Frame h={base + 34 + shown.length * 18} title={title}>
+        <Frame h={base + 34 + shown.length * 18 + (data.told ? 26 : 0)} title={title}>
           <line x1={PAD} x2={W - PAD} y1={base} y2={base} stroke={INK} strokeWidth={1.6} />
-          {placed.map(([v, k], i) => <circle key={i} cx={x(v)} cy={base - 7 - k * step} r={Math.min(5.5, step / 2)} fill={BLUE} stroke={INK} strokeWidth={1.1} />)}
+          {placed.map(([v, k], i) => <circle key={i} cx={x(v)} cy={base - 7 - k * step} r={Math.min(5.5, step / 2)} fill={reveal && picked.has(v) ? MARK : BLUE} stroke={INK} strokeWidth={1.1} />)}
           <Text x={x(lo)} y={base + 18} size={13} fill={SOFT} anchor="middle">{String(data.low)}</Text>
           {hi > lo && <Text x={x(hi)} y={base + 18} size={13} fill={SOFT} anchor="middle">{String(data.high)}</Text>}
+          {!!data.told && <Text x={PAD} y={base + 46} size={14} fill={MARK}>{reveal ? "coloured" : "how many are"}: {String(data.told)}</Text>}
           {shown.map((m, i) => (
             <g key={i}>
               <line x1={x(Number(m.value))} x2={x(Number(m.value))} y1={8} y2={base + 24 + i * 18} stroke={MARK} strokeWidth={1.8} strokeDasharray="4 3" />
@@ -232,12 +241,12 @@ export function MathPicture({ data, reveal, title }: { data: PictureData; reveal
           {whole && Array.from({ length: a + b - 1 }, (_, i) => <line key={i} x1={PAD + ((i + 1) * span) / (a + b)} x2={PAD + ((i + 1) * span) / (a + b)} y1={20} y2={46} stroke={INK} strokeWidth={1} />)}
           <Text x={PAD + span + 10} y={38}>{said(data.total)}</Text>
           <Text x={PAD} y={64} size={13} fill={SOFT}>{said(data.this)} to {said(data.rest)}</Text>
-          <Text x={PAD} y={90} fill={MARK}>this share: {hidden(said(data.mine))}</Text>
+          <Text x={PAD} y={90} fill={MARK}>{data.asks ? String(data.asks) : "this share"}: {hidden(said(data.mine))}</Text>
         </Frame>
       );
     }
     default:
-      return null;
+      return <QuestionPicture data={data} reveal={reveal} title={title} />;
   }
 }
 
@@ -313,7 +322,7 @@ function Graph({ data, reveal, title }: { data: PictureData; reveal: boolean; ti
   let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const [px, py] = [(x1 - x0 || 2) * 0.12, (y1 - y0 || 2) * 0.14];
   [x0, x1, y0, y1] = [x0 - px, x1 + px, y0 - py, y1 + py];
-  if (data.path) {
+  if (data.path || data.equal) {
     // Moves on a grid: keep squares square, so a quarter turn looks like one.
     const unit = Math.max((x1 - x0) / (W - PAD * 2), (y1 - y0) / H);
     const [gx, gy] = [unit * (W - PAD * 2) - (x1 - x0), unit * H - (y1 - y0)];
@@ -324,6 +333,7 @@ function Graph({ data, reveal, title }: { data: PictureData; reveal: boolean; ti
   const colors = [MARK, "var(--ll-ink)"];
   const clip = `graph-${title.replace(/\W/g, "")}`;
   const seen = points.filter((p) => reveal || !p.answer || !data.path);
+  const at = (ps: Point[]) => ps.map((p) => `${x(Number(p.x))},${y(Number(p.y))}`).join(" ");
   const grid: ReactNode[] = [];
   if (data.path && x1 - x0 < 60) {
     for (let i = Math.ceil(x0); i <= x1; i++) grid.push(<line key={`x${i}`} x1={x(i)} x2={x(i)} y1={10} y2={10 + H} />);
@@ -343,8 +353,12 @@ function Graph({ data, reveal, title }: { data: PictureData; reveal: boolean; ti
           <polyline key={i} points={c.points.map(([a, b]) => `${x(a)},${y(Math.max(Math.min(b, y1 + (y1 - y0) * 50), y0 - (y1 - y0) * 50))}`).join(" ")} fill="none" stroke={colors[i % 2]} strokeWidth={2.4} strokeDasharray={i ? "8 4" : undefined} />
         ))}
         {!!data.steps && spots.length === 2 && <path d={`M${x(spots[0][0])} ${y(spots[0][1])} H${x(spots[1][0])} V${y(spots[1][1])}`} fill="none" stroke={INK} strokeWidth={1.6} strokeDasharray="4 3" />}
-        {!!data.path && seen.length > 1 && <polyline points={seen.map((p) => `${x(Number(p.x))},${y(Number(p.y))}`).join(" ")} fill="none" stroke={MARK} strokeWidth={1.8} strokeDasharray="5 4" />}
+        {!!data.closed && reveal && <polygon points={at(seen)} fill={BLUE} fillOpacity={0.5} stroke={INK} strokeWidth={1.8} />}
+        {!!data.path && !(data.closed && reveal) && seen.length > 1 && <polyline points={at(seen)} fill="none" stroke={MARK} strokeWidth={1.8} strokeDasharray="5 4" />}
       </g>
+      {!!data.quarters && [["1", 1, 1], ["2", -1, 1], ["3", -1, -1], ["4", 1, -1]].map(([name, h, v]) => (
+        <Text key={name} x={h === 1 ? W - PAD - 26 : PAD + 26} y={v === 1 ? 48 : H - 8} size={20} fill={SOFT} anchor="middle">{reveal ? name : "?"}</Text>
+      ))}
       {seen.map((p, i) => {
         const right = x(Number(p.x)) > W * 0.72;
         return (
@@ -365,7 +379,8 @@ function Graph({ data, reveal, title }: { data: PictureData; reveal: boolean; ti
 }
 
 function Solid({ data, reveal, title }: { data: PictureData; reveal: boolean; title: string }) {
-  const answer = <>{data.find === "surface" ? "all six faces" : "holds"}: {reveal ? said(data.result) : "?"}</>;
+  const tall = data.find === "height"; // the volume is given and the height is what's asked
+  const answer = tall ? <>holds {said(data.result)}</> : <>{data.find === "surface" ? "all six faces" : "holds"}: {reveal ? said(data.result) : "?"}</>;
   const pen = { stroke: INK, strokeWidth: 1.6 };
   if (data.shape === "box") {
     const [l, w, h] = [val(data.length), val(data.width), val(data.height)];
@@ -387,9 +402,9 @@ function Solid({ data, reveal, title }: { data: PictureData; reveal: boolean; ti
   const [cx, rx, ry, top, bottom] = [PAD + 80, 70, 18, 34, 150];
   const labels = (
     <>
-      {data.height !== undefined && <Text x={cx + rx + 18} y={96} size={14}>{said(data.height)} high</Text>}
+      {data.height !== undefined && <Text x={cx + rx + 18} y={96} size={tall ? 15 : 14} fill={tall ? MARK : INK}>{tall && !reveal ? "how high?" : `${said(data.height)} high`}</Text>}
       <Text x={cx + rx + 18} y={bottom + 5} size={14}>{data.base !== undefined ? `base ${said(data.base)}` : `${said(data.radius)} from the middle to the edge`}</Text>
-      <Text x={PAD} y={200} fill={MARK}>{answer}</Text>
+      <Text x={PAD} y={200} fill={tall ? INK : MARK}>{answer}</Text>
     </>
   );
   const base = `M${cx - rx} ${bottom} l34 18 h${rx * 2 - 34} l-34 -18 Z`;
@@ -430,6 +445,30 @@ function Solid({ data, reveal, title }: { data: PictureData; reveal: boolean; ti
         </g>
       )}
       {labels}
+    </Frame>
+  );
+}
+
+/** A right triangle with every side known: the two sides a ratio compares are drawn heavy. */
+function SideRatio({ data, reveal, title, w, t }: { data: PictureData; reveal: boolean; title: string; w: number; t: number }) {
+  const [left, right, top, foot] = [PAD + 60, PAD + 60 + w, 16, 16 + t];
+  const used = data.use as string[];
+  const side = (name: string, x1: number, y1: number, x2: number, y2: number) => <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={used.includes(name) ? MARK : INK} strokeWidth={used.includes(name) ? 4 : 1.6} strokeLinecap="round" />;
+  const turn = Math.atan2(t, w);
+  const r = Math.min(34, w * 0.4);
+  return (
+    <Frame h={t + 90} title={title}>
+      <path d={`M${left} ${top} V${foot} H${right} Z`} fill={BLUE} fillOpacity={0.5} />
+      <path d={`M${left} ${foot - 12} h12 v12`} fill="none" stroke={INK} strokeWidth={1.2} />
+      {side("opposite", left, top, left, foot)}
+      {side("adjacent", left, foot, right, foot)}
+      {side("hypotenuse", left, top, right, foot)}
+      <path d={`M${right - r} ${foot} A${r} ${r} 0 0 1 ${right - r * Math.cos(turn)} ${foot - r * Math.sin(turn)}`} fill="none" stroke={INK} strokeWidth={2} />
+      <Text x={right + 10} y={foot + 4}>θ</Text>
+      <Text x={left - 8} y={(top + foot) / 2 + 5} anchor="end">{said(data.height)}</Text>
+      <Text x={left + w / 2} y={foot + 20} anchor="middle">{said(data.base)}</Text>
+      <Text x={left + w / 2 + 14} y={(top + foot) / 2 - 4}>{said(data.long)}</Text>
+      <Text x={PAD} y={foot + 56} fill={MARK}>{String(data.ratio)}, one heavy side over the other: {reveal ? String(data.result) : "?"}</Text>
     </Frame>
   );
 }
