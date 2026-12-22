@@ -1,5 +1,6 @@
 // Local-first storage: IndexedDB on this device. No server, no account.
-import { BOARD_VERSION, type BoardExport, type Problem } from "./types";
+import type { OpName } from "../engine/protocol";
+import { BOARD_VERSION, type BoardExport, type PlanStep, type Problem } from "./types";
 import { forImport } from "./plan";
 import { sanitizeFromTest, type Sitting } from "./results";
 import { sanitizeSketch } from "./sketch";
@@ -63,11 +64,27 @@ export function exportBoard(problems: Problem[]): BoardExport {
   return { app: "math-board", version: BOARD_VERSION, exportedAt: new Date().toISOString(), problems };
 }
 
-/** Validate an imported file. Results are dropped so every number is recalculated. */
 const MAX_FILE = 5_000_000; // characters; a real board is a few hundred KB at most
 const MAX_PROBLEMS = 500;
 const cut = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : v);
 
+/** A step with every part the board reads, or nothing: a damaged one would stop the board from opening. */
+function sanitizeStep(raw: unknown): PlanStep | null {
+  const s = raw as Partial<PlanStep> | null;
+  if (!s || typeof s !== "object" || typeof s.id !== "string" || typeof s.op !== "string" || !s.inputs || typeof s.inputs !== "object") return null;
+  const inputs = Object.entries(s.inputs).slice(0, 8);
+  if (!inputs.every(([, v]) => typeof v === "string" || (Array.isArray(v) && v.length <= 32 && v.every((x) => typeof x === "string")))) return null;
+  const params = Object.entries(s.params ?? {}).filter((e): e is [string, string] => typeof e[1] === "string");
+  return {
+    id: s.id.slice(0, 40),
+    op: s.op as OpName, // the engine refuses one it doesn't have
+    label: String(cut(s.label, 200) ?? ""),
+    inputs: Object.fromEntries(inputs),
+    ...(params.length ? { params: Object.fromEntries(params.slice(0, 8).map(([k, v]) => [k, v.slice(0, 200)])) } : {}),
+  };
+}
+
+/** Validate an imported file. Results are dropped so every number is recalculated. */
 export function parseImport(text: string): Problem[] {
   if (text.length > MAX_FILE) throw new Error("That file is too big to be a Math Board export.");
   let data: unknown;
@@ -87,7 +104,8 @@ export function parseImport(text: string): Problem[] {
       Array.isArray(p.knowns) && Array.isArray(p.steps) && typeof p.rev === "number" &&
       p.knowns.length <= 32 && p.steps.length <= 12 &&
       p.knowns.every((x) => x && typeof x.id === "string" && typeof x.value === "string" && typeof x.unit === "string");
-    if (!ok) throw new Error(`Problem ${i + 1} in that file is incomplete.`);
+    const steps = ok ? p.steps.map(sanitizeStep) : [];
+    if (!ok || steps.includes(null)) throw new Error(`Problem ${i + 1} in that file is incomplete.`);
     const now = Date.now();
     return forImport({
       ...p,
@@ -105,12 +123,13 @@ export function parseImport(text: string): Problem[] {
           source: typeof k.source === "string" ? k.source.slice(0, 200) : undefined,
         })),
       ),
+      steps: steps as PlanStep[],
       kept: sanitizeKept(p.kept),
       attachments: sanitizeAttachments(p.attachments),
       fromTest: sanitizeFromTest(p.fromTest),
       yourAnswer: cut(p.yourAnswer, 200) as string | undefined,
       hintsShown: p.hintsShown ?? 0,
-      want: p.want ?? "",
+      want: String(cut(p.want, 200) ?? ""),
       kindId: p.kindId ?? "",
       createdAt: p.createdAt ?? now,
       updatedAt: p.updatedAt ?? now,

@@ -1,0 +1,51 @@
+{
+ "plan": {
+  "title": "Paint for the shed",
+  "issue": "The back wall of the shed is 26 ft long and 9 ft high. One can covers 50 square feet. How many cans?",
+  "want": "cans to buy",
+  "knowns": [
+   {
+    "id": "long",
+    "label": "wall length",
+    "value": "26",
+    "unit": "ft"
+   },
+   {
+    "id": "high",
+    "label": "wall height",
+    "value": "9",
+    "unit": "ft"
+   },
+   {
+    "id": "covers",
+    "label": "one can covers",
+    "value": "50",
+    "unit": "ft²"
+   }
+  ],
+  "steps": [
+   {
+    "id": "area",
+    "op": "rectangle_area",
+    "label": "Wall to paint",
+    "inputs": {
+     "length": "long",
+     "width": "high"
+    }
+   },
+   {
+    "id": "cans",
+    "op": "round_up_packs",
+    "label": "Cans to buy",
+    "inputs": {
+     "need": "area",
+     "per_pack": "covers"
+    },
+    "params": {
+     "pack": "cans"
+    }
+   }
+  ]
+ },
+ "link": "http://localhost:4747/#board=eNptUstu2zAQ_JUFz3Ig07Ed6VIUvbSnBEiAAi0Cg5JWFhGaZEgqamDop_oJ_bLuqo6tFDnuY3Z2ZvcolPeiFAeVukXlVGhEJl4wRO2sKJeZwF_ehYTN50RdMpebxVIupHzIb8r1tlwVP6jfB1cZPERR_jwK3VBjvZKtrOqqypuiul7Ja-pKOhmk2p3SNkHrAqQOIXbIlE_aNt8mpLMW6-QCJXWMPSMeqK9S9RMMyhhw7RkIOoLcQJvAOLsHZRsoOOr0vruCW4tQKwu1Y0GwziE-9yogtIjpCr66AQ7KvnJP_ER0g7IskkNIDqr-lRezbrAzZUxEaaMqNBROGxm0-9SxccpMC8sNBb3VPK5NYsxOYN7rf3CHlEwzcPEx9p-KGdq9kzcbsM7nE_78FuNjJmJCP5NBNijqcnz7QH4ruze4O2XfGL7zfuSE54vxPazvEw05ipPisx2DbqZwEjjSR6ig-B-O42V_svXM6Hrb7Hq_83TVuaYv77y_8FnE2dYew4S8uDKnFG8lJhxZe8CX6Zc7khHvOzqoKPNM1DTt9NnLbbEtZHGzLoqVJPN882FlfBz_AnudAvM"
+}

@@ -5,6 +5,9 @@ description = "Exact, deterministic math engine for Math Board. Pure Python, run
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+ucc-math = "ucc_math.cli:main"
+
 [dependency-groups]
 dev = ["pytest>=8", "hypothesis>=6"]
 
