@@ -5,7 +5,7 @@
 import type { OpName } from "../engine/protocol";
 import type { Known, PlanStep, Problem } from "../model/types";
 import { ungrounded } from "./guard";
-import type { ToolDef } from "./meta";
+import type { ToolDef } from "./chat";
 import { OPS, PARAM_FIELDS, ROLES, SOURCE, missingParam, normalizeKnowns, normalizeSteps } from "./tools";
 
 const ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;

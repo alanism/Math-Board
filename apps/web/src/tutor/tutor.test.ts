@@ -5,8 +5,7 @@ import { FRAMES, fromFrame } from "../model/templates";
 import type { Problem } from "../model/types";
 import { pyEngine } from "../test/pyodideEngine";
 import { guard, allowedFrom } from "./guard";
-import { testMetaKey, DEFAULT_SETTINGS } from "./keys";
-import { chat, MetaError, type ChatReply, type ChatRequest, type ToolCall } from "./meta";
+import { chat, TutorError, type ChatReply, type ChatRequest, type ToolCall } from "./chat";
 import { runTurn, toEngineRequest } from "./tutor";
 
 let evaluate: (req: EngineRequest) => Promise<EngineResponse>;
@@ -208,14 +207,8 @@ describe("Meta client", () => {
 
   it("does not retry a rejected key", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response("{}", { status: 401 }));
-    await expect(chat({ model: "m", messages: [] }, { base: "https://x/v1", key: "k", fetchImpl })).rejects.toBeInstanceOf(MetaError);
+    await expect(chat({ model: "m", messages: [] }, { base: "https://x/v1", key: "k", fetchImpl })).rejects.toBeInstanceOf(TutorError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-  });
-
-  it("key test reports a missing model", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [{ id: "muse-spark-1.3" }] }), { status: 200 }));
-    const r = await testMetaKey({ ...DEFAULT_SETTINGS, metaKey: "k" }, fetchImpl);
-    expect(r.ok).toBe(false);
   });
 });
 
@@ -223,7 +216,7 @@ describe("keys never leave in exports", () => {
   it("export contains problems only", async () => {
     const { exportBoard } = await import("../model/store");
     const text = JSON.stringify(exportBoard([fromFrame(FRAMES[0])]));
-    expect(text).not.toMatch(/metaKey|elevenKey|Bearer/);
+    expect(text).not.toMatch(/tutors|elevenKey|Bearer/);
     expect(revKey(fromFrame(FRAMES[0]))).toMatch(/:1$/);
   });
 });

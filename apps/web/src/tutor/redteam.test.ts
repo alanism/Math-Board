@@ -8,7 +8,7 @@ import { FRAMES, fromFrame } from "../model/templates";
 import type { Problem } from "../model/types";
 import { pyEngine } from "../test/pyodideEngine";
 import { allowedFrom, guard, ungrounded } from "./guard";
-import type { ChatReply, ChatRequest, ToolCall } from "./meta";
+import type { ChatReply, ChatRequest, ToolCall } from "./chat";
 import { contextBlock } from "./prompt";
 import { runTurn } from "./tutor";
 import { DEFAULT_SETTINGS } from "./keys";
@@ -201,10 +201,11 @@ describe("red team: imported files", () => {
 
 describe("red team: keys", () => {
   it("an export holds problems only, never the settings store where keys live", () => {
-    const s = { ...DEFAULT_SETTINGS, metaKey: "META-SECRET-123", elevenKey: "XI-SECRET-456" };
+    const s = { ...DEFAULT_SETTINGS, elevenKey: "XI-SECRET-456" };
+    s.tutors = { ...s.tutors, claude: { ...s.tutors.claude, key: "TUTOR-SECRET-123" } };
     const text = JSON.stringify(exportBoard([fromFrame(FRAMES[0])]));
-    expect(text).not.toContain(s.metaKey);
+    expect(text).not.toContain(s.tutors.claude.key);
     expect(text).not.toContain(s.elevenKey);
-    expect(text).not.toMatch(/metaKey|elevenKey/);
+    expect(text).not.toMatch(/tutors|elevenKey/);
   });
 });

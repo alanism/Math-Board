@@ -3,10 +3,13 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type Plugin } from "vitest/config";
 
-// Content Security Policy for the built, static app. The page may talk only to itself, Meta
-// and ElevenLabs (any regional host). Pyodide runs in a worker, so the page itself needs no eval.
+// Content Security Policy for the built, static app. The page may talk only to itself, the
+// tutors in src/tutor/providers.ts, ElevenLabs (any regional host), and Ollama or LM Studio on this
+// computer, at the ports they use. Pyodide runs in a worker, so the page itself needs no eval.
 // Set MB_ALLOW_LOCAL_APIS=1 at build time to also allow localhost stand-ins for testing.
-const API = "https://api.meta.ai https://*.elevenlabs.io wss://*.elevenlabs.io https://api.elevenlabs.io wss://api.elevenlabs.io";
+const TUTORS = "https://api.meta.ai https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai";
+const ON_THIS_COMPUTER = "http://localhost:11434 http://127.0.0.1:11434 http://localhost:1234 http://127.0.0.1:1234";
+const VOICE = "https://*.elevenlabs.io wss://*.elevenlabs.io https://api.elevenlabs.io wss://api.elevenlabs.io";
 const LOCAL = process.env.MB_ALLOW_LOCAL_APIS === "1" ? " http://localhost:* ws://localhost:*" : "";
 export const CSP = [
   "default-src 'self'",
@@ -15,7 +18,7 @@ export const CSP = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self' ${API}${LOCAL}`,
+  `connect-src 'self' ${TUTORS} ${VOICE} ${ON_THIS_COMPUTER}${LOCAL}`,
   "media-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",

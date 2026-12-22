@@ -1,4 +1,4 @@
-// Ask the tutor (Meta Muse Spark, with the user's own key). Numbers in replies come only from
+// Ask the tutor (the provider the user chose, with their own key). Numbers in replies come only from
 // the local engine; anything else is hidden. The user chooses what to share and what to keep.
 import { useEffect, useRef, useState } from "react";
 import { engine } from "../engine/client";
@@ -6,9 +6,10 @@ import type { EngineOk } from "../engine/protocol";
 import { newId } from "../model/templates";
 import type { Problem } from "../model/types";
 import { applyFrame, runTurn, type TutorTurn } from "../tutor/tutor";
-import { textModel, type AiSettings } from "../tutor/keys";
+import type { AiSettings } from "../tutor/keys";
+import { askTutor, textEffort, textModel } from "../tutor/providers";
 import { mascot as mascotOf, setActivity } from "../assistant/mascots";
-import { chat, MetaError } from "../tutor/meta";
+import { TutorError } from "../tutor/chat";
 import type { Share, TutorMode } from "../tutor/prompt";
 import { VoicePanel } from "./VoicePanel";
 import { drawingSvg, snapshotPng, standaloneSvg } from "../tutor/boardview";
@@ -103,10 +104,10 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
       const snapshot = sees ? await boardSnapshot(p_) : undefined;
       const turn = await runTurn(p_, mode, mode === "ask" ? question : "", shareNow, data, {
         snapshot,
-        chat: (req) => chat(req, { base: settings.metaBase, key: settings.metaKey }),
+        chat: askTutor(settings),
         evaluate: (req) => engine().evaluate(req),
         model: textModel(settings),
-        effort: settings.effort,
+        effort: textEffort(settings),
         mascot: m,
       });
       if (turn.edit) onEdit(turn.edit.change); // the companion's changes to the cards: one undo
@@ -117,7 +118,7 @@ export function TutorPanel({ problem: p, data, settings, onOpenKeys, onEdit, onK
       setAsked((n) => n + 1);
       if (mode === "ask") setQuestion("");
     } catch (err) {
-      setError(err instanceof MetaError ? err.message : "Something went wrong asking the tutor.");
+      setError(err instanceof TutorError ? err.message : "Something went wrong asking the tutor.");
     } finally {
       setBusy(null);
       setActivity("tutor", null);

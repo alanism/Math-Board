@@ -4,7 +4,7 @@ import { canPromptInstall, manualInstallHint, promptInstall } from "../pwa";
 
 export const INSTALL_NOTE = [
   "Math Board runs on this device. The math engine works offline and your boards stay here.",
-  "The tutor and voice use your own Meta and ElevenLabs keys. Whatever you share with them is sent to those companies, and in Casual mode Meta may use it to train its models. Voice uses the microphone only while a call is on.",
+  "The tutor and voice use your own keys. Whatever you share with them is sent to the company the key belongs to, whose own terms apply; with a Meta key in Casual mode, Meta may use it to train its models. A model on your own computer sends nothing anywhere. Voice uses the microphone only while a call is on.",
   "If your children use it, you decide what they share.",
 ];
 

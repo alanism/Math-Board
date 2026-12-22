@@ -3,6 +3,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { getSetting, putSetting } from "../model/store";
 import { loadSettings, type AiSettings } from "../tutor/keys";
+import { tutorReady } from "../tutor/providers";
 import { CASES, VOICE_CASE_IDS } from "./cases";
 import type { CaseResult, RunRecord } from "./grade";
 import { runText, runVoice } from "./run";
@@ -77,9 +78,9 @@ function Evals() {
       <p>
         {CASES.length} typed cases and {VOICE_CASE_IDS.length} voice cases, graded by fixed rules: the engine's number must be stated, no uncalculated number may appear, hints must not give the answer away, frames must check out in the engine, and an ambiguous starting point must be asked about.
       </p>
-      {s && !s.metaKey && <p className="error">Add a Meta key in Math Board first.</p>}
+      {s && !tutorReady(s) && <p className="error">Add a key for the tutor in Math Board first.</p>}
       <p>
-        <button type="button" className="btn btn-primary" disabled={busy || !s?.metaKey} onClick={() => void go("text")}>Run typed evals</button>{" "}
+        <button type="button" className="btn btn-primary" disabled={busy || !s || !tutorReady(s)} onClick={() => void go("text")}>Run typed evals</button>{" "}
         <button type="button" className="btn" disabled={busy || !s?.elevenKey} onClick={() => void go("voice")}>Run voice evals</button>{" "}
         <button type="button" className="btn" disabled={busy || !runs.text?.results.some((r) => !r.pass)} onClick={() => void rerunFailed()}>Re-run failed cases</button>{" "}
         <span role="status">{progress}</span>

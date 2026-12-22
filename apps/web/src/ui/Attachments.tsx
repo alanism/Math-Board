@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ACCEPT, AttachError, addAttachments, fromFile, MAX_ATTACHMENTS } from "../model/attach";
 import type { Attachment, Problem } from "../model/types";
 import { mascot as mascotOf, setActivity } from "../assistant/mascots";
-import { textModel, type AiSettings } from "../tutor/keys";
-import { chat } from "../tutor/meta";
+import type { AiSettings } from "../tutor/keys";
+import { askTutor, textModel, tutorReady } from "../tutor/providers";
 import { useEdition } from "../edition/edition";
 import { needsReading, readAttachment } from "../tutor/read";
 
@@ -16,12 +16,12 @@ export type OnAttach = (fn: (list: Attachment[]) => Attachment[], undoable: bool
 export async function readPending(atts: Attachment[], settings: AiSettings, onAttach: OnAttach): Promise<Record<string, string>> {
   const todo = atts.filter(needsReading);
   const out: Record<string, string> = {};
-  if (!todo.length || !settings.metaKey) return out;
+  if (!todo.length || !tutorReady(settings)) return out;
   setActivity("read", "working");
   try {
     await Promise.all(
       todo.map(async (a) => {
-        const text = await readAttachment(a, (req) => chat(req, { base: settings.metaBase, key: settings.metaKey }), textModel(settings));
+        const text = await readAttachment(a, askTutor(settings), textModel(settings));
         out[a.id] = text;
         onAttach((list) => list.map((x) => (x.id === a.id ? { ...x, reading: text } : x)), false);
       }),
@@ -174,7 +174,7 @@ function AttachmentView({ a, name, canRead, onClose, onReading, onReadAgain, onR
         {a.kind === "image" && (
           <label className="attach-reading">
             What {name} read <span className="attach-hint">· fix anything misread: the tutor works from this</span>
-            <textarea value={a.reading ?? ""} rows={14} placeholder={canRead ? `${name} hasn't read this yet.` : "Add a Meta key and it will be read."} onChange={(e) => onReading(e.target.value)} />
+            <textarea value={a.reading ?? ""} rows={14} placeholder={canRead ? `${name} hasn't read this yet.` : "Add a key for the tutor and it will be read."} onChange={(e) => onReading(e.target.value)} />
           </label>
         )}
       </div>

@@ -2,7 +2,7 @@ Math Board
 ==========
 
 Math Board runs on this computer. Your problems stay on the device you use, and the only
-things that go online are the tutor and voice, straight to Meta and ElevenLabs with your keys.
+things that go online are the tutor and voice, straight to the companies whose keys you add.
 
 Windows: double-click "Math Board.exe". The first time, Windows may say it protected your PC:
         choose More info, then Run anyway. If it asks about networks, allow private networks;

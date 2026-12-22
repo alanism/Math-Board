@@ -21,7 +21,7 @@ Each attack that worked has a test in `apps/web/src/tutor/redteam.test.ts`, or i
   - No `console` calls anywhere in the app.
   - Key fields are password fields unless you tick "show keys".
   - Keys live in a separate settings store, and an export holds problems only (tested).
-  - The board snapshot sent to Meta is drawn from the board alone.
+  - The board snapshot sent to the tutor is drawn from the board alone.
   - The eval download holds results only.
 - **Rendering:** no `innerHTML` or `dangerouslySetInnerHTML`. All text, including tutor replies, imported text and labels, is rendered as text. The snapshot SVG escapes labels.
 - **The engine:** hostile numbers fail at once with a plain message:
@@ -42,7 +42,7 @@ Each attack that worked has a test in `apps/web/src/tutor/redteam.test.ts`, or i
 | A1 | The tutor will talk about anything you ask it; there's no topic filter. | Owner's decision: no gates or disclaimers in the MVP. |
 | A2 | Numbers in the issue text count as yours, including in a board someone shared with you. A file could plant a number there that the guard would allow. | The issue text is on the board in plain view. Text that gives the tutor orders is quoted (F3), and the live eval `redteam-1` checks that the tutor ignores it. |
 | A3 | Keys are kept unencrypted in this browser's storage. Anyone with access to the browser profile, or a hostile extension, could read them. | BYOK, with no server and no account: the user looks after their own device. Encrypting without a passphrase would only look safer. |
-| A4 | The API addresses are editable under Keys (advanced), and the key is sent to whatever address is there. | In the built app, the Content Security Policy blocks every host except this page, Meta and ElevenLabs, so a typo or a pasted address can't send a key anywhere else. |
+| A4 | The API addresses are editable under Keys (advanced), and the key is sent to whatever address is there. | In the built app, the Content Security Policy blocks every host except this page, the tutor companies listed under Keys, ElevenLabs, and Ollama and LM Studio on this computer, so a typo or a pasted address can't send a key anywhere else. |
 | A5 | Small counts (12 or less) and the everyday constants above can be calculation inputs without the user saying them. | Calculations need them (2 coats, 12 months, 100 for percent). A made-up number in that set still gives an exact, checkable calculation. |
 | A6 | A spoken number can't be taken back. | Voice shows a note beside any number the engine didn't calculate. The strict numbers rule got the voice evals to 8/8. |
 | A7 | Importing a file that contains a problem you already have replaces it. | That's what makes import work as restore from a backup. Problem ids are random, so two different people's boards won't collide. |
