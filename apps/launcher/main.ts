@@ -49,7 +49,8 @@ async function run(cmd: string, args: string[]): Promise<string | null> {
   }
 }
 
-/** The Bonjour name an iPad can reach: macOS's LocalHostName, or the host name on Linux (avahi). */
+/** The name an iPad can reach: macOS's LocalHostName, or the host name (avahi on Linux; Windows
+ *  10 and later answer for their own .local name). */
 export async function computerName(): Promise<string> {
   const mac = Deno.build.os === "darwin" ? await run("scutil", ["--get", "LocalHostName"]) : null;
   const raw = mac || Deno.hostname();
@@ -167,7 +168,7 @@ async function alreadyRunning(): Promise<boolean> {
 }
 
 function openBrowser(url: string) {
-  const cmd = Deno.build.os === "darwin" ? ["open", url] : Deno.build.os === "windows" ? ["cmd", "/c", "start", "", url] : ["xdg-open", url];
+  const cmd = Deno.build.os === "darwin" ? ["open", url] : Deno.build.os === "windows" ? ["explorer", url] : ["xdg-open", url];
   try {
     new Deno.Command(cmd[0], { args: cmd.slice(1), stdout: "null", stderr: "null" }).spawn();
   } catch {
@@ -186,8 +187,7 @@ export async function main(args = Deno.args) {
   try {
     await Deno.stat(join(APP_DIR, "index.html"));
   } catch {
-    console.error(`Math Board's files are missing (${APP_DIR}). Build the app first: npm run build`);
-    Deno.exit(1);
+    throw new Error(`Math Board's files are missing (${APP_DIR}). Build the app first: npm run build`);
   }
 
   const computer = await computerName();
@@ -206,7 +206,17 @@ export async function main(args = Deno.args) {
 
   // "::" listens on IPv6 and IPv4 together, since a .local name often resolves to IPv6 first;
   // where IPv6 is switched off, IPv4 alone.
+  // Windows keeps the two apart, so there it's IPv4 first and IPv6 beside it when it's there.
   const listen = (port: number, h: ReturnType<typeof handler>, tls?: { cert: string; key: string }) => {
+    if (Deno.build.os === "windows") {
+      const v4 = Deno.serve({ port, hostname: "0.0.0.0", onListen: () => {}, ...tls }, h);
+      try {
+        Deno.serve({ port, hostname: "::", onListen: () => {}, ...tls }, h);
+      } catch {
+        /* no IPv6 here */
+      }
+      return v4;
+    }
     try {
       return Deno.serve({ port, hostname: "::", onListen: () => {}, ...tls }, h);
     } catch (err) {
@@ -219,8 +229,7 @@ export async function main(args = Deno.args) {
     listen(HTTPS_PORT, handler(l, true), { cert: server.cert, key: server.key });
   } catch (err) {
     if (err instanceof Deno.errors.AddrInUse) {
-      console.error(`Port ${HTTP_PORT} or ${HTTPS_PORT} is in use by another program. Math Board needs both, always the same ones, so an iPad keeps its problems.`);
-      Deno.exit(1);
+      throw new Error(`Port ${HTTP_PORT} or ${HTTPS_PORT} is in use by another program. Math Board needs both, always the same ones, so an iPad keeps its problems.`);
     }
     throw err;
   }
@@ -243,4 +252,15 @@ ${qrText(l.setupUrl).replace(/^/gm, "  ")}
   if (open) openBrowser(localUrl);
 }
 
-if (import.meta.main) await main();
+/** On Windows the window closes with the program, so a problem waits there to be read. */
+async function start() {
+  try {
+    await main();
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    if (Deno.build.os === "windows" && Deno.stdin.isTerminal()) prompt("\nPress Enter to close.");
+    Deno.exit(1);
+  }
+}
+
+if (import.meta.main) await start();

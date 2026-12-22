@@ -2,10 +2,10 @@
 // People who run it need nothing else installed: no Node, no Python, no Deno.
 //
 //   node scripts/build-launcher.mjs          this computer's platform
-//   node scripts/build-launcher.mjs --all    macOS (Apple silicon, Intel) and Linux (x64, arm64)
+//   node scripts/build-launcher.mjs --all    Windows (x64), macOS (Apple silicon, Intel) and Linux (x64, arm64)
 //
 // The first build for a platform makes Deno fetch that platform's runtime from Deno's own servers.
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,21 +19,26 @@ const TARGETS = {
   "linux-arm64": "aarch64-unknown-linux-gnu",
   "macos-arm64": "aarch64-apple-darwin",
   "macos-x64": "x86_64-apple-darwin",
+  "windows-x64": "x86_64-pc-windows-msvc",
 };
-const host = `${process.platform === "darwin" ? "macos" : process.platform}-${process.arch === "arm64" ? "arm64" : "x64"}`;
+const os = { darwin: "macos", win32: "windows" }[process.platform] ?? process.platform;
+// Windows on Arm runs x64 programs, so one Windows build covers both.
+const host = `${os}-${process.arch === "arm64" && os !== "windows" ? "arm64" : "x64"}`;
 const chosen = all ? Object.keys(TARGETS) : [host];
 if (!chosen.every((t) => t in TARGETS)) throw new Error(`No launcher target for ${host}`);
 
 if (!existsSync(join(root, "apps/web/dist/index.html"))) {
-  execFileSync("npm", ["run", "build"], { cwd: root, stdio: "inherit" });
+  execSync("npm run build", { cwd: root, stdio: "inherit" }); // through the shell: npm is a script on Windows
 }
 mkdirSync(out, { recursive: true });
 
 const PERMS = ["--allow-net", "--allow-read", "--allow-write", "--allow-env", "--allow-sys=hostname,networkInterfaces"];
 // Only the commands each platform has: its browser opener, and on a Mac the Bonjour name.
-const RUN = { linux: "--allow-run=xdg-open", macos: "--allow-run=open,scutil" };
+const RUN = { linux: "--allow-run=xdg-open", macos: "--allow-run=open,scutil", windows: "--allow-run=explorer" };
 for (const name of chosen) {
-  const file = join(out, `math-board-${name}`);
+  const windows = name.startsWith("windows");
+  // On Windows the program itself is what people double-click.
+  const file = join(out, windows ? "Math Board.exe" : `math-board-${name}`);
   execFileSync(
     "deno",
     ["compile", ...PERMS, RUN[name.split("-")[0]], "--no-check", "--include", "apps/web/dist", "--config", "apps/launcher/deno.json", "--target", TARGETS[name], "--output", file, "apps/launcher/main.ts"],

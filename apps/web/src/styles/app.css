@@ -1975,3 +1975,15 @@ html.is-scrubbing-y * {
 .test-answer {
   margin: 10px 0 0;
 }
+
+/* ---- typed math, set up without a key ------------------------------------- */
+.typed-ready {
+  margin: 8px 0;
+}
+.typed-examples {
+  margin: 8px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--ll-pencil-text);
+}

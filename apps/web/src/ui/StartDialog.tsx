@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCEPT, AttachError, addAttachments, fromFile } from "../model/attach";
 import type { Attachment } from "../model/types";
+import type { Setup } from "../model/setup";
+import { EXAMPLES, setUpTyped } from "../model/typed";
+import { engine } from "../engine/client";
 import { mascot as mascotOf } from "../assistant/mascots";
 import type { AiSettings } from "../tutor/keys";
 import { filesFrom } from "./Attachments";
@@ -13,6 +16,7 @@ export interface StartRequest {
   attachments: Attachment[];
   homework: boolean;
   voice: boolean;
+  setup?: Setup; // the plan Math Board read from what was typed, already tried in the engine
 }
 
 export function StartDialog({ settings, onStart, onShapes, onClose }: {
@@ -33,6 +37,20 @@ export function StartDialog({ settings, onStart, onShapes, onClose }: {
   const canType = edition.canType(settings);
   const canTalk = edition.canTalk(settings);
 
+  // Plain math needs no companion: while it's typed, see if the board can set it up by itself.
+  const [ready, setReady] = useState<{ text: string; setup: Setup } | null>(null);
+  useEffect(() => {
+    let old = false;
+    const t = setTimeout(() => {
+      void setUpTyped(text, (r) => engine().evaluate(r)).then((setup) => !old && setReady(setup && { text, setup }));
+    }, 200);
+    return () => {
+      old = true;
+      clearTimeout(t);
+    };
+  }, [text]);
+  const setup = ready?.text === text && !atts.length && !homework ? ready.setup : null;
+
   const add = async (files: File[]) => {
     if (!files.length) return;
     setBusy(true);
@@ -48,8 +66,8 @@ export function StartDialog({ settings, onStart, onShapes, onClose }: {
     setAtts((list) => addAttachments(list, made).list);
     setBusy(false);
   };
-  const go = (voice: boolean) => {
-    onStart({ text: text.trim(), attachments: atts, homework, voice });
+  const go = (voice: boolean, plan?: Setup) => {
+    onStart({ text: text.trim(), attachments: atts, homework, voice, setup: plan });
     ref.current?.close();
   };
   const something = !!text.trim() || atts.length > 0;
@@ -84,6 +102,16 @@ export function StartDialog({ settings, onStart, onShapes, onClose }: {
         placeholder="We're repainting the kids' room this weekend and I only want to go to the store once…"
         aria-label="What's going on"
       />
+      {setup ? (
+        <p className="typed-ready" role="status">
+          ✓ Math Board can set this up by itself: {setup.steps.map((s) => s.label[0].toLowerCase() + s.label.slice(1)).join(", then ")}.
+        </p>
+      ) : (
+        <p className="typed-examples">
+          Plain math needs no key. Try{" "}
+          {EXAMPLES.map((e) => <button key={e} type="button" className="linkish" onClick={() => setText(e)}>{e}</button>)}
+        </p>
+      )}
       <div className="attach-row">
         <label className="btn attach-btn">
           Add a photo
@@ -111,14 +139,17 @@ export function StartDialog({ settings, onStart, onShapes, onClose }: {
       <label className="symbols-toggle start-homework">
         <input type="checkbox" checked={homework} onChange={(e) => setHomework(e.target.checked)} /> It's homework: a worksheet, quiz or test to help my child with
       </label>
-      {!canType && !canTalk && <p className="picker-sub">{edition.id === "local" ? `Add your keys under Keys and ${m.name} will set it up with you.` : `Sign in and ${m.name} will set it up with you.`} Without that, you can still build the board yourself.</p>}
+      {!canType && !canTalk && !setup && <p className="picker-sub">{edition.id === "local" ? `Add your keys under Keys and ${m.name} will set it up with you.` : `Sign in and ${m.name} will set it up with you.`} Without that, Math Board sets up plain math like the examples, and you can build any other board yourself.</p>}
       <div className="actions">
+        {setup && <button type="button" className="btn btn-primary" onClick={() => go(false, setup)}>Put it on the board</button>}
         {canTalk && (
-          <button type="button" className="btn btn-primary" onClick={() => go(true)}>🎙 Talk it through with {m.name}</button>
+          <button type="button" className={`btn${setup ? "" : " btn-primary"}`} onClick={() => go(true)}>🎙 Talk it through with {m.name}</button>
         )}
-        <button type="button" className={`btn${canTalk ? "" : " btn-primary"}`} disabled={!something || busy} onClick={() => go(false)}>
-          {canType ? `Set it up with ${m.name}` : "Start"}
-        </button>
+        {(canType || !setup) && (
+          <button type="button" className={`btn${canTalk || setup ? "" : " btn-primary"}`} disabled={!something || busy} onClick={() => go(false)}>
+            {canType ? `Set it up with ${m.name}` : "Start"}
+          </button>
+        )}
         <button type="button" className="btn" onClick={() => ref.current?.close()}>Cancel</button>
       </div>
       <p className="start-shapes">

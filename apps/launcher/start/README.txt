@@ -4,6 +4,10 @@ Math Board
 Math Board runs on this computer. Your problems stay on the device you use, and the only
 things that go online are the tutor and voice, straight to Meta and ElevenLabs with your keys.
 
+Windows: double-click "Math Board.exe". The first time, Windows may say it protected your PC:
+        choose More info, then Run anyway. If it asks about networks, allow private networks;
+        that's what lets an iPad on your Wi-Fi open it. Close the window to stop.
+
 Mac:    double-click "Math Board.command". The first time, macOS may say it can't check the
         app: right-click it, choose Open, then Open again. Close the window to stop.
 

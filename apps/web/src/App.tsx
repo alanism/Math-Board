@@ -221,11 +221,13 @@ export function App({ edition }: { edition: Edition }) {
       steps: [],
       sketch: undefined,
       attachments: r.attachments.length ? r.attachments : undefined,
+      ...r.setup,
     };
     void save(p);
     setProblems((list) => [...(list ?? []), p]);
     setSelected(p.id);
     setFresh(p.id);
+    if (r.setup) return; // nothing left to ask
     if (edition.canType(settings) || (r.voice && edition.canTalk(settings))) setAutoStart({ id: p.id, mode: r.homework ? "homework" : "start", voice: r.voice });
   };
 
