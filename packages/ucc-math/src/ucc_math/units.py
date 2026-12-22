@@ -69,6 +69,8 @@ _TABLE: list[Unit] = [
     Unit("$", "money", F(1), money_prefix=True),
     # pure numbers
     Unit("", "none", F(1)), Unit("%", "none", F(1, 100)),
+    # angles, and temperatures, which don't convert by multiplying alone
+    Unit("°", "angle", F(1)), Unit("°C", "celsius", F(1)), Unit("°F", "fahrenheit", F(1)),
 ]
 
 _ALIASES = {
@@ -94,6 +96,7 @@ _ALIASES = {
     "hour": "h", "hours": "h", "hr": "h", "hrs": "h", "days": "day", "weeks": "week",
     "usd": "$", "USD": "$", "dollar": "$", "dollars": "$",
     "percent": "%", "per cent": "%",
+    "degree": "°", "degrees": "°", "deg": "°", "degrees C": "°C", "degrees Celsius": "°C", "degrees F": "°F", "degrees Fahrenheit": "°F",
 }
 
 _BY_SYMBOL = {u.symbol: u for u in _TABLE}

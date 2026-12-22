@@ -65,6 +65,8 @@ def show(value: Fraction, unit: Unit) -> str:
     number = friendly(value)
     if unit is NONE or unit.symbol == "":
         return number
+    if unit.symbol.startswith("°"):
+        return number.replace(" (about", f"{unit.symbol} (about") if " (about" in number else f"{number}{unit.symbol}"
     if unit.symbol == "%":
         if " (about " in number:
             exact, approx = number.split(" (about ")
@@ -77,6 +79,6 @@ def describe_dim(unit: Unit) -> str:
     names = {
         "mass": "a weight", "length": "a length", "area": "an area", "volume": "a volume",
         "time": "a time", "money": "an amount of money", "count": "a count", "none": "a plain number",
-        "rate": "a rate",
+        "rate": "a rate", "angle": "an angle", "celsius": "a temperature", "fahrenheit": "a temperature",
     }
     return f"{names[unit.dim]} ({unit.symbol})" if unit.symbol else names[unit.dim]

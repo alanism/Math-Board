@@ -17,7 +17,7 @@ export const EDIT_BOARD: ToolDef = {
     name: "edit_board",
     description:
       "Change the user's board directly: set the title or the unknown, add, change or remove a known, add, change or remove a step. " +
-      "Steps use only these operations: " + Object.values(OPS).join("; ") + ". " +
+      "Steps use only the operations listed for calculate. " +
       "Use the user's numbers and numbers read from their photos and files; a number you supply yourself is shown to the user as an assumption. " +
       "Remove a step before removing a known it uses. All changes in one turn are undone together with Ctrl+Z.",
     parameters: {

@@ -35,6 +35,8 @@ from .units import UnitError
 MAX_BYTES = 4096
 MAX_STEPS = 32
 MAX_KNOWNS = 64
+# How long each text setting may be; any other is a word or two.
+TEXT_LIMITS = {"expr": 160, "equation": 160, "at": 80, "move": 80, "lines": 480, "rules": 160, "options": 160, "angles": 80, "places": 80, "where": 60}
 _ID = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,39}$")
 
 
@@ -161,7 +163,7 @@ def _evaluate(data: object, rev: object) -> dict:
                     used.append({"role": role, "ref": src, "label": lab, **q.as_json()})
             for name in text_params:
                 if name in params:
-                    limit = 160 if name in ("expr", "equation") else 80 if name in ("at", "move") else 24
+                    limit = TEXT_LIMITS.get(name, 24)
                     if not isinstance(params[name], str) or len(params[name]) > limit:
                         raise RequestError(f"Step {sid}: {name} must be short text.")
                     kwargs[name] = params[name]
