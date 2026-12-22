@@ -19,6 +19,7 @@ Every number comes from `ucc-math`, an exact Python engine (`fractions.Fraction`
 
 The launcher is one program that runs Math Board from your computer, for that computer and for an iPad on the same Wi-Fi. People who use it need nothing else installed.
 
+- **Windows (10 or later):** double-click `Math Board.exe`. The first time, Windows may say it protected your PC: choose **More info**, then **Run anyway**. If it asks about networks, allow private networks, so an iPad on your Wi-Fi can open it. Close the window to stop.
 - **Mac:** double-click `Math Board.command`. The first time, macOS may say it can't check the app: right-click it, choose **Open**, then **Open** again. Close the window to stop.
 - **Omarchy / Linux:** run `./install-linux.sh` once, then start **Math Board** from the app launcher.
 - It opens `http://localhost:4747/` in your browser; press **Install** in Math Board to keep it as an app. A second start just opens the browser.
@@ -33,9 +34,15 @@ How it works:
 | `https://<computer>.local:4748/` | the iPad | Math Board, once the iPad trusts this computer |
 
 - The ports never change: an iPad keeps its problems under the exact address it installed from.
-- On first start the launcher creates a certificate authority for this computer (`~/Library/Application Support/Math Board` on a Mac, `~/.local/share/math-board` on Linux; the key is readable by you only). It is **name-constrained**: it can only vouch for `.local` names, `localhost` and private home-network addresses, so even a leaked key could not impersonate a real website to the iPad. A fresh server certificate (397 days, Apple's limit) is made at every start, so a new Wi-Fi address is always covered.
-- Build it with `npm run launcher` (this computer's platform) or `npm run launcher:all` (macOS Apple silicon and Intel, Linux x64 and arm64); output in `release/`. It needs [Deno](https://deno.com) 2.9 to build, nothing to run. Each binary is about 125 MB: Deno's runtime plus the 17 MB app with its Python engine.
+- On first start the launcher creates a certificate authority for this computer (`~/Library/Application Support/Math Board` on a Mac, `~/.local/share/math-board` on Linux, `%APPDATA%\Math Board` on Windows; the key is readable by you only). It is **name-constrained**: it can only vouch for `.local` names, `localhost` and private home-network addresses, so even a leaked key could not impersonate a real website to the iPad. A fresh server certificate (397 days, Apple's limit) is made at every start, so a new Wi-Fi address is always covered.
+- Build it with `npm run launcher` (this computer's platform) or `npm run launcher:all` (Windows x64, macOS Apple silicon and Intel, Linux x64 and arm64); output in `release/`. It needs [Deno](https://deno.com) 2.9 to build, nothing to run. Each binary is about 125 MB: Deno's runtime plus the 17 MB app with its Python engine.
 - `npm run launcher:dev` runs it from source; `npm run test:launcher` tests the certificates, the iPad profile and page, and what each address serves.
+
+## Plain math without a key
+
+Type a problem in **New problem**. When all of it is plain math, the board sets it up by itself: `25% off $60`, `3x + 5 = 20`, `5 miles in km`, `300 g for 4 people, how much for 6?`, `area of a circle, radius 5 cm`. It covers sums, percents, tips and discounts, scaling, sharing, unit conversion, rounding, roots, averages, equations, inequalities, simple shapes and slopes.
+
+It reads fixed forms and never guesses: a story, or anything it only half understands, is left for you or the companion. The forms are in `apps/web/src/model/typed.ts`.
 
 ## Work on what a UCC assessment missed
 
