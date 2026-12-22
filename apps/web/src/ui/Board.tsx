@@ -8,6 +8,8 @@ import { FRAMES } from "../model/templates";
 import type { Known, Problem } from "../model/types";
 import { alreadyKept, amountText, backToOriginal, isTrial, keepComparison, locate, makeOriginal, requestFor, trials, tryAgain } from "../model/whatif";
 import { EMPTY_SKETCH, reconcile, type Sketch } from "../model/sketch";
+import { matchesTest, missedBecause, shortAnswer } from "../model/results";
+import { TestPicture } from "./TestPicture";
 import { Picture, type Handles, type Legend } from "./Picture";
 import { KeptList, WhatIf } from "./WhatIf";
 import { Words, type Mark } from "./Words";
@@ -143,7 +145,12 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
   };
   const canPush = Object.keys(handles).length > 0;
 
-  const verdict = p.yourAnswer && data ? sameAnswer(p.yourAnswer, data.answer.value) : null;
+  // A test question has the test's own answer to go by, plan or no plan. Trying other numbers
+  // makes it a different question, so then the engine's answer counts.
+  const test = p.fromTest;
+  const byTest = test && !tried.length ? test : undefined;
+  const verdict = !p.yourAnswer ? null : byTest ? matchesTest(p.yourAnswer, byTest.correct, byTest.question) : data ? sameAnswer(p.yourAnswer, data.answer.value) : null;
+  const known = byTest ? shortAnswer(byTest.correct) : data?.answer.display; // what the answer is compared with
   const amountId = (knownId: string) => `amount-${p.id}-${knownId}`;
   const fillIn = (knownId: string) => {
     const el = document.getElementById(amountId(knownId));
@@ -165,6 +172,11 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
           />
           <Words value={p.issue} marks={marks} onChange={(issue) => onView({ issue })} />
         </Attachments>
+        {test && (
+          <p className="frame-note">
+            <strong>{test.test} test.</strong> {[test.grade ? `Grade ${test.grade}` : "", test.standard, `${test.missed === "wrong" ? "you " : ""}${missedBecause(test)}`].filter(Boolean).join(" · ")}
+          </p>
+        )}
         {frame && (
           <p className="frame-note">
             <strong>{/[.?!]$/.test(frame.name) ? frame.name : `${frame.name}.`}</strong> {frame.question}
@@ -176,7 +188,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
         lane="concept"
         aside={
           <span className="shape-badge" title={data?.kind}>
-            {multi ? `Multi-step · ${p.steps.length} steps` : "One step"}
+            {multi ? `Multi-step · ${p.steps.length} steps` : p.steps.length ? "One step" : "Not set up yet"}
           </span>
         }
       >
@@ -277,7 +289,13 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
         aside={multi && shownAt >= 0 ? <span className="step-of">engine picture: step {shownAt + 1} of {p.steps.length}</span> : undefined}
       >
         {/* The engine's picture takes the stage; your own drawing opens beside it when wanted. */}
-        <div className={`rep${drawOpen ? " with-drawing" : ""}`}>
+        <div className={`rep${drawOpen || test?.picture ? " with-drawing" : ""}`}>
+          {test?.picture && (
+            <div className="rep-test">
+              <h3 className="rep-sub">The question's picture</h3>
+              <TestPicture data={test.picture} />
+            </div>
+          )}
           <div className="rep-engine">
             <h3 className="rep-sub">The engine's picture</h3>
             {shown && shownStep ? (
@@ -297,7 +315,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             ) : st.state === "error" ? (
               <p className="error" role="alert">{st.message}</p>
             ) : st.state === "empty" ? (
-              <p className="pending">No plan yet. Once there's one, the engine draws it here.</p>
+              <p className="pending">{test ? `This one isn't set up for you. Draw it, work it out your way and type your answer below, or ask ${mascot(settings.mascot).name} to set it up.` : "No plan yet. Once there's one, the engine draws it here."}</p>
             ) : null}
             {tried.length > 0 && (
               <WhatIf
@@ -376,7 +394,7 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             type="button"
             className="btn btn-primary"
             // with a number still blank it shows the steps that are worked out, and which ones wait
-            disabled={!fresh?.steps.length}
+            disabled={!fresh?.steps.length && !(test && st.state === "empty")}
             onClick={() => onView({ revealed: true, hintsShown: p.steps.length })}
           >
             Check my numbers
@@ -454,7 +472,8 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
             })}
           </ol>
         )}
-        {reveal && !shown && <p className="pending">The working will appear when the numbers are checked.</p>}
+        {reveal && test && <p className="test-answer">The test's answer: <strong>{shortAnswer(test.correct)}</strong></p>}
+        {reveal && !shown && !(test && st.state === "empty") && <p className="pending">The working will appear when the numbers are checked.</p>}
 
         <div className="your-answer">
           <label>
@@ -470,8 +489,8 @@ export function Board({ problem: p, onEdit, onView, onSketch, onKeep, settings, 
               {reveal ? "✓ matches" : "✓ that's right"}
             </span>
           )}
-          {verdict === false && <span className="no">not quite{reveal && data ? ` — the engine gets ${data.answer.display}` : ""}</span>}
-          {verdict === null && p.yourAnswer?.trim() && data && <span className="pending">{reveal ? `compare it with ${data.answer.display}` : "it may be right in another form: check my numbers to compare"}</span>}
+          {verdict === false && <span className="no">not quite{reveal && known ? ` — ${byTest ? "the test's answer is" : "the engine gets"} ${known}` : ""}</span>}
+          {verdict === null && p.yourAnswer?.trim() && known && <span className="pending">{reveal ? `compare it with ${known}` : "it may be right in another form: check my numbers to compare"}</span>}
         </div>
         <p className="engine-note">{data ? `Checked by ${data.engine} · exact arithmetic` : fresh?.steps.length ? `Worked out so far by ${fresh.engine} · exact arithmetic` : ""}</p>
         <TutorPanel problem={p} data={data} settings={settings} onOpenKeys={onOpenKeys} onEdit={onEdit} onKeep={onKeep} onAttach={onAttach} autoStart={autoStart} onAutoStartDone={onAutoStartDone} onDrew={(sk) => { onSketch(sk); setDrawOpen(true); setFitKey((k) => k + 1); }} />

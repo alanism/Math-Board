@@ -7,7 +7,7 @@ import type { EngineOk } from "../engine/protocol";
 import type { Problem } from "../model/types";
 import type { AiSettings } from "../tutor/keys";
 import { mascot as mascotOf, setActivity } from "../assistant/mascots";
-import { voiceInstructions, type Share } from "../tutor/prompt";
+import { testNumbers, voiceInstructions, type Share } from "../tutor/prompt";
 import type { BoardEditor } from "../voice/tools";
 import type { CallState, Line, VoiceSession } from "../voice/session";
 import { useEdition } from "../edition/edition";
@@ -89,7 +89,7 @@ export function VoicePanel({ problem: p, data, share, settings, onOpenKeys, onKe
     setMuted(false);
     setDetail(undefined);
     setLastEdit(null);
-    const trusted = [p.issue, ...p.knowns.map((k) => k.value), ...(p.attachments ?? []).map((a) => (a.kind === "text" ? a.data.slice(0, 4000) : a.reading ?? ""))];
+    const trusted = [p.issue, testNumbers(p.fromTest), ...p.knowns.map((k) => k.value), ...(p.attachments ?? []).map((a) => (a.kind === "text" ? a.data.slice(0, 4000) : a.reading ?? ""))];
     const onBoardEdit: BoardEditor = async (actions, allowed) => {
       const cur = latest.current;
       const res = applyBoardEdits({ title: cur.title, want: cur.want, knowns: cur.knowns, steps: cur.steps }, actions, allowed);

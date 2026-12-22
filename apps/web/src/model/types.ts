@@ -49,9 +49,31 @@ export interface Problem {
   notes?: TutorNote[]; // tutor replies the user chose to keep
   attachments?: Attachment[]; // photos and files: a worksheet, a quote, a receipt, a graded quiz
   kept?: KeptComparison[]; // what-ifs the user kept, with their reason: the decision stays with the working
+  fromTest?: FromTest; // a question missed on a UCC assessment
   hintsShown: number;
   createdAt: number;
   updatedAt: number;
+}
+
+/** The data a test question's picture was drawn from. */
+export interface TestPicture {
+  kind: string; // the assessment's name for the kind of picture, e.g. "bar_chart_v1"
+  params: Record<string, unknown>;
+  alt: string; // the picture in words
+}
+
+/** A question missed on a UCC assessment, as the results file gives it. */
+export interface FromTest {
+  id: string; // the sitting and the question's place in it
+  test: string; // "Measurement & Data"
+  question: string;
+  correct: string; // the test's own answer: hidden until the user checks
+  answered?: string;
+  missed: "wrong" | "time" | "blank";
+  grade?: number;
+  standard?: string; // "4.MD.4"
+  choices?: string[];
+  picture?: TestPicture;
 }
 
 /** A what-if the user kept: the board as it was being tried, and why. Both answers (the
