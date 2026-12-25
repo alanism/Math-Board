@@ -57,6 +57,7 @@ export function applyFrame(p: Problem, f: FrameProposal): Partial<Problem> {
     steps: f.steps,
     kindId: "tutor",
     revealed: false,
+    followed: 0,
     hintsShown: 0,
   };
 }

@@ -135,6 +135,8 @@ def explain(out: dict) -> str:
     for step in out["steps"]:
         lines += ["", f"{step['label']}: {step['result']['display']}"]
         lines += [f"  {line}" for line in step["say"]]
+        if step.get("check"):
+            lines.append(f"  Check it another way: {step['check']}")
         lines += [f"  {line}" for line in step["math"]]
     for step in out.get("waiting", []):
         lines += ["", f"{step['label']}: waiting for {', '.join(step['needs'])}"]

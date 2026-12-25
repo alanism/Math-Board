@@ -11,6 +11,7 @@ export type OpName =
   | "times"
   | "share"
   | "round_up_packs"
+  | "enough"
   | "convert"
   | "arithmetic"
   | "solve_linear"
@@ -42,6 +43,7 @@ export type OpName =
   | "move_point"
   // data and chance
   | "summary"
+  | "typical"
   | "probability"
   | "outcomes"
   | "ratio_share"
@@ -139,6 +141,7 @@ export interface StepOut {
   say: string[];
   math: string[];
   picture: Picture;
+  check?: string; // another way to see the result is right, worked backwards from it
 }
 
 export interface EngineOk {

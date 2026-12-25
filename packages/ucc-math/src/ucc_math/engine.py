@@ -184,6 +184,7 @@ def _evaluate(data: object, rev: object) -> dict:
             "say": outcome.say,
             "math": outcome.math,
             "picture": outcome.picture,
+            **({"check": outcome.check} if outcome.check else {}),
         })
 
     if waiting:
