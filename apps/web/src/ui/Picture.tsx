@@ -330,11 +330,12 @@ export function Picture({ data, reveal, title, handles, onHandle, base, legend }
       const need = live("need", data.need as Q);
       const per = live("per_pack", data.per_pack as Q);
       const packs = Number(data.packs);
-      const drawn = Number.isFinite(packs) && packs > 0 && packs <= 40 ? (reveal ? packs : Math.max(Math.ceil(n(data.need as Q) / n(data.per_pack as Q)), 1)) : 0;
+      // Until it's checked, only one pack is drawn: a full row could simply be counted.
+      const drawn = Number.isFinite(packs) && packs > 0 && packs <= 40 ? (reveal ? packs : 1) : 0;
       const need0 = b ? n(b.need as Q) : need;
       const per0 = b ? n(b.per_pack as Q) : per;
       const ghosts = differs(need, need0) || differs(per, per0);
-      const s = span / Math.max(drawn * per, need, ...(ghosts ? [need0] : []), 1e-9);
+      const s = span / Math.max(drawn * per, reveal ? need : need * 1.1, ...(ghosts ? [need0] : []), 1e-9);
       return (
         <Frame h={120 + (ghosts ? LEGEND : 0)} title={title}>
           {Array.from({ length: drawn }, (_, j) => (
@@ -346,7 +347,7 @@ export function Picture({ data, reveal, title, handles, onHandle, base, legend }
           {ghosts && legend && <LegendRow y={110 + LEGEND} legend={legend} tryColor={MARK} />}
           <line x1={PAD + need * s} y1={20} x2={PAD + need * s} y2={70} stroke={MARK} strokeWidth={2.5} />
           <Text x={PAD + need * s} y={16} size={13} anchor="middle" fill={MARK}>need {(data.need as Q).display}</Text>
-          <Text x={PAD} y={88} size={13} fill={SOFT}>each covers {(data.per_pack as Q).display}</Text>
+          <Text x={PAD} y={88} size={13} fill={SOFT}>{reveal ? "each covers" : "one covers"} {(data.per_pack as Q).display}{reveal ? "" : ". How many reach the line?"}</Text>
           <Text x={PAD} y={110} fill={MARK}>whole ones to buy: {reveal ? String(packs) : "?"}{reveal && n(data.spare as Q) > 0 ? ` (spare ${(data.spare as Q).display})` : ""}</Text>
           {drawn > 0 && grip("per_pack", data.per_pack as Q, { cx: PAD + per * s - 1, cy: 45, len: 36 }, s)}
           {grip("need", data.need as Q, { cx: PAD + need * s, cy: 45, len: 44 }, s)}
@@ -369,7 +370,7 @@ export function Picture({ data, reveal, title, handles, onHandle, base, legend }
       const total = n(data.total as Q);
       const by = n(data.by as Q);
       const s = span / Math.max(total, 1);
-      const times = Math.min(Math.floor(total / Math.max(by, 1e-9)), 40);
+      const times = reveal ? Math.min(Math.floor(total / Math.max(by, 1e-9)), 40) : 1; // more could be counted
       return (
         <Frame h={100} title={title}>
           <Bar x={PAD} y={20} w={total * s} fill={PAPER} label={(data.total as Q).display} />
@@ -377,6 +378,41 @@ export function Picture({ data, reveal, title, handles, onHandle, base, legend }
             <rect key={j} x={PAD + j * by * s} y={50} width={by * s - 2} height={16} fill={BLUE} stroke={INK} strokeWidth={1} />
           ))}
           <Text x={PAD} y={92} fill={MARK}>{(data.by as Q).display} fits {reveal ? String(data.times) : "?"} times</Text>
+        </Frame>
+      );
+    }
+    case "enough": {
+      // Two bars from the same start. Which one reaches further is the answer, so until it's
+      // checked only what's needed is drawn to length.
+      const have = live("have", data.have as Q);
+      const need = live("need", data.need as Q);
+      const s = span / Math.max(have, need, 1e-9);
+      const gap = Math.abs(have - need);
+      const close = reveal && gap > 0 && gap * s < 30; // too small to see: look at the ends up close
+      const [far, near] = [Math.max(have, need), Math.min(have, need)];
+      const END = PAD + 210; // where the shorter one ends, up close
+      const GAP = 120;
+      const said = String(data.words).replace(/^(Yes|No), (with )?/, "");
+      return (
+        <Frame h={close ? 222 : 122} title={title}>
+          <Bar x={PAD} y={16} w={need * s} fill={BLUE} label={`need ${(data.need as Q).display}`} />
+          {reveal ? <Bar x={PAD} y={52} w={have * s} fill={GREEN} label={`have ${(data.have as Q).display}`} /> : <Text x={PAD} y={68} fill={SOFT}>have {(data.have as Q).display}: does it reach as far?</Text>}
+          <line x1={PAD + need * s} y1={8} x2={PAD + need * s} y2={82} stroke={MARK} strokeWidth={1.8} strokeDasharray="4 3" />
+          {reveal && !close && gap > 0 && <rect x={PAD + near * s} y={have < need ? 52 : 16} width={gap * s} height={22} fill="url(#hatch)" stroke={INK} strokeDasharray="4 3" />}
+          {close && (
+            <g>
+              <Text x={PAD} y={120} size={13} fill={SOFT}>the ends, up close</Text>
+              <rect x={PAD} y={130} width={need === far ? END + GAP - PAD : END - PAD} height={22} fill={BLUE} stroke={INK} strokeWidth={1.4} />
+              <rect x={PAD} y={160} width={have === far ? END + GAP - PAD : END - PAD} height={22} fill={GREEN} stroke={INK} strokeWidth={1.4} />
+              <Text x={PAD + 8} y={146} size={13}>need</Text>
+              <Text x={PAD + 8} y={176} size={13}>have</Text>
+              <rect x={END} y={have < need ? 160 : 130} width={GAP} height={22} fill="url(#hatch)" stroke={INK} strokeDasharray="4 3" />
+              <Text x={END + GAP + 12} y={have < need ? 176 : 146} fill={MARK}>{said}</Text>
+            </g>
+          )}
+          <Text x={PAD} y={close ? 210 : 108} fill={MARK}>{reveal ? String(data.words) : "is it enough? ?"}</Text>
+          {grip("need", data.need as Q, { cx: PAD + need * s, cy: 27, len: 30 }, s)}
+          {reveal && grip("have", data.have as Q, { cx: PAD + have * s, cy: 63, len: 30 }, s)}
         </Frame>
       );
     }

@@ -17,13 +17,19 @@ from math import ceil
 from typing import Callable
 
 from .numbers import approx_text, friendly, part_words, times_words
-from .outcome import Outcome, OperationError, _countlike, _n, _same, _x, describe, singular
+from .outcome import Outcome, OperationError, _countlike, _n, _same, _x, describe, singular, worded
 from .quantity import Quantity, QuantityError, show
 from .units import NONE, Unit, by_symbol, parse_unit, rate_of, side_of, square_of
 from . import algebra, data, expressions as _expr, figures, number_sense, patterns, reading, relations, shapes, surds
 
 
 # --- operations -------------------------------------------------------------
+
+
+def _check(right: bool, line: str) -> str:
+    """A line someone can check a step with, worked backwards from its result. Left out when the
+    numbers can only be shown rounded, because then the line wouldn't quite add up on paper."""
+    return line if right and "about" not in line and "≈" not in line else ""
 
 
 def scale(amount: Quantity, from_count: Quantity, to_count: Quantity, **_: object) -> Outcome:
@@ -51,6 +57,8 @@ def scale(amount: Quantity, from_count: Quantity, to_count: Quantity, **_: objec
             ],
             "factor": _x(factor),
         },
+        check=_check(result.value * from_count.value == amount.value * to_c.value,
+                     f"{_n(amount)} ÷ {friendly(from_count.value)} and {_n(result)} ÷ {friendly(to_c.value)} both come to {show(amount.value / from_count.value, amount.unit)}."),
     )
 
 
@@ -94,6 +102,8 @@ def percent_of(whole: Quantity, percent: Quantity, **_: object) -> Outcome:
         raise OperationError("The percent should be a plain percentage, like 15%.")
     p = percent.value  # "15 %" and a plain "15" both mean fifteen percent
     part = Quantity(whole.value * p / 100, whole.unit)
+    easy = 10 if p >= 10 and p % 10 == 0 else 1
+    one = Quantity(whole.value * easy / 100, whole.unit)
     return Outcome(
         part,
         say=[
@@ -103,6 +113,7 @@ def percent_of(whole: Quantity, percent: Quantity, **_: object) -> Outcome:
         math=[f"{_x(whole.value)} × {_x(p)} ÷ 100 = {_x(part.value)}"],
         kind="percent of an amount",
         picture={"type": "part_of_whole", "whole": whole.as_json(), "part": part.as_json(), "percent": _x(p), "ask": "part"},
+        check="" if p == easy else _check(one.value * (p / easy) == part.value, f"{easy}% of {_n(whole)} is {_n(one)}, and {friendly(p / easy)} of those make {_n(part)}."),
     )
 
 
@@ -130,12 +141,16 @@ def add(parts: list[Quantity], **_: object) -> Outcome:
     first = parts[0]
     converted = [_same(first, q, "Everything added must be the same kind of thing") for q in parts]
     total = Quantity(sum((q.value for q in converted), Fraction(0)), first.unit)
+    others = Quantity(total.value - converted[-1].value, first.unit)
+    front = converted[0] if len(converted) == 2 else None
     return Outcome(
         total,
         say=[f"Put the pieces end to end: {', '.join(_n(q) for q in converted)} make {_n(total)} altogether."],
         math=[" + ".join(_x(q.value) for q in converted) + f" = {_x(total.value)}"],
         kind="total",
         picture={"type": "bar_parts", "parts": [q.as_json() for q in converted], "total": total.as_json()},
+        check="" if len(converted) < 2 else _check(others.value + converted[-1].value == total.value,
+                                                   f"Take {_n(converted[-1])} back off {_n(total)} and you have {_n(others)}, " + ("the other piece." if front else "the rest of the pieces.")),
     )
 
 
@@ -151,6 +166,7 @@ def subtract(whole: Quantity, part: Quantity, **_: object) -> Outcome:
         math=[f"{_x(whole.value)} − {_x(part_c.value)} = {_x(rest.value)}"],
         kind="difference",
         picture={"type": "take_away", "whole": whole.as_json(), "part": part_c.as_json(), "rest": rest.as_json()},
+        check=_check(rest.value + part_c.value == whole.value, f"Put it back: {_n(rest)} + {_n(part_c)} = {_n(whole)}."),
     )
 
 
@@ -174,6 +190,7 @@ def rectangle_area(length: Quantity, width: Quantity, **_: object) -> Outcome:
         math=[f"{_x(length.value)} × {_x(width_c.value)} = {_x(area.value)} {sq.symbol}"],
         kind="area of a rectangle",
         picture={"type": "rectangle", "length": length.as_json(), "width": width_c.as_json(), "area": area.as_json()},
+        check="" if not length.value else _check(area.value / length.value == width_c.value, f"{_n(area)} ÷ {_n(length)} = {_n(width_c)}, the other side."),
     )
 
 
@@ -218,6 +235,7 @@ def times(count: Quantity, each: Quantity, **_: object) -> Outcome:
         math=[f"{_x(count.value)} × {_x(each.value)} = {_x(total.value)}"],
         kind="equal groups",
         picture={"type": "groups", "count": count.as_json(), "each": each.as_json(), "total": total.as_json()},
+        check="" if not each.value else _check(total.value / each.value == count.value, f"{_n(total)} ÷ {_n(each)} = {friendly(count.value)}."),
     )
 
 
@@ -269,6 +287,7 @@ def share(total: Quantity, by: Quantity, **_: object) -> Outcome:
             math=[f"{_x(total.value)} ÷ {_x(by.value)} = {_x(each.value)}"],
             kind="sharing (per one)",
             picture={"type": "sharing", "total": total.as_json(), "by": by.as_json(), "each": each.as_json()},
+            check=_check(each.value * by.value == total.value, f"{friendly(by.value)} × {_n(each)} = {_n(total)}."),
         )
     by_c = _same(total, by, "To see how many times one fits in the other, they must be the same kind of thing")
     ratio = total.value / by_c.value
@@ -278,6 +297,7 @@ def share(total: Quantity, by: Quantity, **_: object) -> Outcome:
         math=[f"{_x(total.value)} ÷ {_x(by_c.value)} = {_x(ratio)}"],
         kind="how many times",
         picture={"type": "fits", "total": total.as_json(), "by": by_c.as_json(), "times": _x(ratio)},
+        check=_check(ratio * by_c.value == total.value, f"{friendly(ratio)} × {_n(by_c)} = {_n(total)}."),
     )
 
 
@@ -299,6 +319,31 @@ def round_up_packs(need: Quantity, per_pack: Quantity, pack: str = "packs", **_:
         math=[f"{_x(need.value)} ÷ {_x(per.value)} = {_x(exact)}", f"round up → {whole}"],
         kind="whole packs (round up)",
         picture={"type": "packs", "need": need.as_json(), "per_pack": per.as_json(), "packs": whole, "spare": spare.as_json()},
+        check="" if whole < 1 else _check((whole - 1) * per.value < need.value <= whole * per.value,
+                                          (f"{whole - 1} would give {show((whole - 1) * per.value, need.unit)}, which isn't enough. " if whole > 1 else "")
+                                          + f"{whole} {'give' if whole > 1 else 'gives'} {show(whole * per.value, need.unit)}, which is."),
+    )
+
+
+def enough(have: Quantity, need: Quantity, **_: object) -> Outcome:
+    """Is there enough? The two amounts side by side, and the gap between them."""
+    n = _same(have, need, "What you have and what you need must be the same kind of thing")
+    gap = Quantity(abs(have.value - n.value), have.unit)
+    short = have.value < n.value
+    if not gap.value:
+        words, way = "Yes, exactly enough", f"You need {_n(n)} and you have {_n(have)}: exactly enough."
+    elif short:
+        words, way = f"No, {_n(gap)} short", f"You need {_n(n)} but you have {_n(have)}, so you are {_n(gap)} short."
+    else:
+        words, way = f"Yes, with {_n(gap)} left", f"You need {_n(n)} and you have {_n(have)}, so {_n(gap)} is left."
+    big, small = (n, have) if short else (have, n)
+    return Outcome(
+        worded(words),
+        say=["Line the two up from the same start and look at where they end.", way],
+        math=[f"{_x(have.value)} {'<' if short else '>' if gap.value else '='} {_x(n.value)}", f"{_x(big.value)} − {_x(small.value)} = {_x(gap.value)}"],
+        kind="is it enough?",
+        picture={"type": "enough", "have": have.as_json(), "need": n.as_json(), "gap": gap.as_json(), "short": short, "words": words},
+        check="" if not gap.value else _check(small.value + gap.value == big.value, f"{_n(small)} + {_n(gap)} = {_n(big)}."),
     )
 
 
@@ -369,6 +414,7 @@ OPERATIONS: dict[str, tuple[Callable[..., Outcome], tuple[str, ...], tuple[str, 
     "times": (times, ("count", "each"), ()),
     "share": (share, ("total", "by"), ()),
     "round_up_packs": (round_up_packs, ("need", "per_pack"), ("pack",)),
+    "enough": (enough, ("have", "need"), ()),
     "convert": (convert, ("quantity",), ("to",)),
     # homework: worked from text, no knowns needed
     "arithmetic": (arithmetic, (), ("expr",)),

@@ -10,7 +10,7 @@ import { QuestionPicture } from "./QuestionPicture";
 const YELLOW = "var(--ll-sticky-yellow)";
 const PINK = "var(--ll-sticky-pink)";
 
-interface Mark { value: string; label: string; dot?: boolean; answer?: boolean }
+interface Mark { value: string; label: string; dot?: boolean; answer?: boolean; quiet?: boolean }
 interface Point { x: string; y: string; label: string; answer?: boolean }
 interface Curve { points: [string, string][]; label?: string }
 
@@ -182,16 +182,17 @@ export function MathPicture({ data, reveal, title }: { data: PictureData; reveal
       const shown = marks.filter((m) => reveal || !m.answer);
       const picked = new Set((data.chosen as string[] | undefined)?.map(Number));
       return (
-        <Frame h={base + 34 + shown.length * 18 + (data.told ? 26 : 0)} title={title}>
+        <Frame h={base + 34 + shown.length * 18 + (data.told ? 26 : 0) + (data.ask ? 24 : 0)} title={title}>
           <line x1={PAD} x2={W - PAD} y1={base} y2={base} stroke={INK} strokeWidth={1.6} />
           {placed.map(([v, k], i) => <circle key={i} cx={x(v)} cy={base - 7 - k * step} r={Math.min(5.5, step / 2)} fill={reveal && picked.has(v) ? MARK : BLUE} stroke={INK} strokeWidth={1.1} />)}
           <Text x={x(lo)} y={base + 18} size={13} fill={SOFT} anchor="middle">{String(data.low)}</Text>
           {hi > lo && <Text x={x(hi)} y={base + 18} size={13} fill={SOFT} anchor="middle">{String(data.high)}</Text>}
           {!!data.told && <Text x={PAD} y={base + 46} size={14} fill={MARK}>{reveal ? "coloured" : "how many are"}: {String(data.told)}</Text>}
+          {!!data.ask && <Text x={PAD} y={base + 48 + shown.length * 18} size={14} fill={MARK}>{reveal ? String(data.found) : String(data.ask)}</Text>}
           {shown.map((m, i) => (
             <g key={i}>
-              <line x1={x(Number(m.value))} x2={x(Number(m.value))} y1={8} y2={base + 24 + i * 18} stroke={MARK} strokeWidth={1.8} strokeDasharray="4 3" />
-              <Text x={x(Number(m.value)) + (x(Number(m.value)) > W * 0.7 ? -6 : 6)} y={base + 34 + i * 18} size={13} fill={MARK} anchor={x(Number(m.value)) > W * 0.7 ? "end" : "start"}>{m.label}</Text>
+              <line x1={x(Number(m.value))} x2={x(Number(m.value))} y1={8} y2={base + 24 + i * 18} stroke={m.quiet ? SOFT : MARK} strokeWidth={1.8} strokeDasharray="4 3" />
+              <Text x={x(Number(m.value)) + (x(Number(m.value)) > W * 0.7 ? -6 : 6)} y={base + 34 + i * 18} size={13} fill={m.quiet ? SOFT : MARK} anchor={x(Number(m.value)) > W * 0.7 ? "end" : "start"}>{m.label}</Text>
             </g>
           ))}
         </Frame>

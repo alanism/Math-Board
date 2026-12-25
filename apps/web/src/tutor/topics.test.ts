@@ -103,7 +103,7 @@ describe("checking an answer that isn't one number", () => {
 
 describe("pictures", () => {
   it("of the test-style methods keep the answer back until it's asked for", async () => {
-    const kept = ["left_over", "before_change", "whole_from", "read_scale", "elapsed", "five_numbers", "two_way", "two_groups", "sequence", "growth", "angles", "find_height", "trig_ratio", "check_rules", "check_steps"];
+    const kept = ["enough", "typical", "left_over", "before_change", "whole_from", "read_scale", "elapsed", "five_numbers", "two_way", "two_groups", "sequence", "growth", "angles", "find_height", "trig_ratio", "check_rules", "check_steps"];
     const seen = new Set<string>();
     for (const c of golden) {
       const op = c.request.steps[0].op;
