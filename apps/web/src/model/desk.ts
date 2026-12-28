@@ -1,7 +1,7 @@
 // The desk the papers lie on. Chosen under Desk, saved with the other settings, and also kept
 // in localStorage so the first paint already shows the right tabletop.
 
-export type DeskId = "bamboo" | "concrete" | "gloss";
+export type DeskId = "bamboo" | "concrete" | "gloss" | "mat";
 
 export interface Desk {
   id: DeskId;
@@ -14,6 +14,7 @@ export const DESKS: Desk[] = [
   { id: "bamboo", name: "Bamboo", note: "Warm honey strand bamboo.", theme: "#d6a669" },
   { id: "concrete", name: "Concrete", note: "Cool polished grey.", theme: "#b5b3ae" },
   { id: "gloss", name: "Gloss white", note: "Bright white lacquer.", theme: "#e9eaea" },
+  { id: "mat", name: "Cutting mat", note: "Green drafting grid, as in the notebooks.", theme: "#0b7862" },
 ];
 
 export const DEFAULT_DESK: DeskId = "bamboo";

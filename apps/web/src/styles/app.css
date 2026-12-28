@@ -6,7 +6,7 @@
 }
 
 /* ---- the desk ----------------------------------------------------------
-   Three tabletops, chosen under Desk and set as data-desk on <html>. Papers lie on all of them.
+   Four tabletops, chosen under Desk and set as data-desk on <html>. Papers lie on all of them.
    --ll-desk is the surface's average colour, for anything that needs one value. */
 :root,
 :root[data-desk="bamboo"] {
@@ -39,6 +39,15 @@
     linear-gradient(180deg, #eeefef, #e3e5e6);
   --mb-desk-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%;
   --mb-desk-attach: fixed, fixed, fixed, fixed;
+}
+:root[data-desk="mat"] {
+  /* the green cutting mat the UCC math notebooks lie on, in 1 cm squares */
+  --ll-desk: #0b7862;
+  --ll-desk-deep: #075c4a;
+  --ll-shadow-k: 1.4;
+  --mb-desk-image: linear-gradient(rgb(246 239 207 / 0.3) 1px, transparent 1px), linear-gradient(90deg, rgb(246 239 207 / 0.3) 1px, transparent 1px);
+  --mb-desk-size: 37.8px 37.8px, 37.8px 37.8px;
+  --mb-desk-attach: scroll, scroll;
 }
 
 html,
@@ -1331,9 +1340,15 @@ html.is-scrubbing-y * {
     linear-gradient(112deg, transparent 25%, rgb(255 255 255 / 0.85) 38%, transparent 50%, transparent 58%, rgb(255 255 255 / 0.6) 64%, transparent 70%),
     linear-gradient(180deg, #eeefef, #dfe1e2);
 }
+.desk-swatch.is-mat {
+  background:
+    linear-gradient(rgb(246 239 207 / 0.4) 1px, transparent 1px) 0 0 / 19px 19px,
+    linear-gradient(90deg, rgb(246 239 207 / 0.4) 1px, transparent 1px) 0 0 / 19px 19px,
+    #0b7862;
+}
 .desk-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin: 14px 0 18px;
 }
