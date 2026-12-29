@@ -45,6 +45,7 @@ export interface Problem {
   error?: { rev: number; message: string; step?: string };
   yourAnswer?: string;
   revealed?: boolean; // user asked to check: show results on the picture and the working
+  followed?: number; // how many steps of the picture, from the first, show what they come to
   sketch?: Sketch; // the user's own drawing
   notes?: TutorNote[]; // tutor replies the user chose to keep
   attachments?: Attachment[]; // photos and files: a worksheet, a quote, a receipt, a graded quiz
