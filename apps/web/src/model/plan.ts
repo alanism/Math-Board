@@ -110,10 +110,58 @@ export function sameNumber(user: string, engineValue: string): boolean | null {
 const asWritten = (t: string) =>
   t.replace(/\s*\(about [^)]*\)/g, "").replace(/−/g, "-").replace(/\^(\d)/g, (_, d: string) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]).replace(/[\s*·]/g, "");
 
+/** One amount said in words: "36 cents short", "I need 5 bags". Anything that looks like an
+ *  expression, or more than one number, is left to the other comparisons. */
+function amountSaid(text: string): { value: [bigint, bigint]; words: string } | null {
+  const t = text.replace(/−/g, "-");
+  const found = t.match(/(?<![\w.])-?\$?(?:\d[\d,]*(?:\.\d+)?(?:\s+\d+\/\d+|\/\d+)?|\.\d+)/g);
+  if (found?.length !== 1) return null;
+  const words = t.replace(found[0], " ").toLowerCase();
+  const value = parseRational(found[0].replace("$", ""));
+  return value && /^[a-z\s.,!?'’$%¢²³]*$/.test(words) ? { value, words } : null;
+}
+
+/** Units that measure the same things in other sizes: "90 minutes" may be right for 1.5 hours. */
+const MEASURES = /\b(?:mm|cm|m|km|in|inch|inches|ft|foot|feet|yd|yards?|miles?|met(?:er|re)s?|g|kg|mg|grams?|kilos?|lbs?|pounds?|oz|ounces?|ml|l|lit(?:er|re)s?|cups?|pints?|quarts?|gallons?|s|sec|seconds?|min|minutes?|h|hr|hours?|days?|weeks?|months?|years?)\b/g;
+const singular = (u: string) => u.toLowerCase().replace(/s$/, "");
+const LESS = /\b(?:short|less|under|below|down|lower|fewer|loss)\b/;
+
+function sameAmount(said: { value: [bigint, bigint]; words: string }, engineValue: string, unit: string): boolean | null {
+  const right = parseRational(engineValue);
+  if (!right) return null;
+  let [a, b] = said.value;
+  if (unit === "$" && /\bcents?\b|¢/.test(said.words)) b *= 100n;
+  else if ((said.words.match(MEASURES) ?? []).some((w) => singular(w) !== singular(unit) && !unit.toLowerCase().split(/\W+/).includes(w))) return null;
+  if (right[0] < 0n && a > 0n && LESS.test(said.words)) a = -a;
+  return a * right[1] === right[0] * b;
+}
+
+/** Yes or no, with the gap: how the engine words "is it enough?". */
+const ENOUGH = /^(Yes|No), (?:(exactly enough)|(?:with )?(\S+)(?: .*)? (?:short|left))$/;
+
+/** An answer given in words. Undefined when it isn't one, so the plain comparison decides. */
+function sameInWords(user: string, engineValue: string, unit: string): boolean | null | undefined {
+  const said = amountSaid(user);
+  const enough = ENOUGH.exec(engineValue);
+  if (!enough) return said && said.words.trim() && parseRational(engineValue) ? sameAmount(said, engineValue, unit) : undefined;
+  const t = user.toLowerCase().replace(/’/g, "'");
+  const no = /\b(?:no|nope|not|short|cannot|cant)\b|n't\b/.test(t);
+  const yes = !no && /\b(?:yes|yep|yeah|enough|left|spare)\b/.test(t);
+  if (!no && !yes) return null;
+  if (no !== (enough[1] === "No")) return false;
+  if (!said) return /\d/.test(user) ? null : true;
+  const gap = enough[2] ? "0" : enough[3];
+  const same = sameAmount(said, gap.replace("$", ""), gap.startsWith("$") ? "$" : engineValue.split(" ")[2 + (enough[1] === "Yes" ? 1 : 0)] ?? "");
+  // "No, it costs $45.36" is right, and names another number; only a wrong gap is wrong.
+  return same === false && !/\b(?:short|left|more|spare|over)\b/.test(t) ? null : same;
+}
+
 /** Is this the engine's answer? Numbers are compared exactly. An answer in words or letters
  *  ("10x + 14", "x = 8 or x = −8") counts when it's written the same way, or lists the same
  *  numbers; otherwise null, because another way of writing it may be just as right. */
-export function sameAnswer(user: string, engineValue: string): boolean | null {
+export function sameAnswer(user: string, engineValue: string, unit?: string): boolean | null {
+  const said = unit === undefined ? undefined : sameInWords(user, engineValue, unit);
+  if (said !== undefined) return said;
   const plain = sameNumber(user, engineValue);
   if (plain !== null) return plain;
   if (asWritten(user) === asWritten(engineValue)) return true;

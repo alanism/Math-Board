@@ -50,8 +50,8 @@ export default defineConfig({
         description: "Put a real problem into math you can see and check.",
         start_url: ".",
         display: "standalone",
-        background_color: "#d6a669",
-        theme_color: "#d6a669",
+        background_color: "#0b7862",
+        theme_color: "#0b7862",
         icons: [
           { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
           { src: "icons/192.png", sizes: "192x192", type: "image/png", purpose: "any" },

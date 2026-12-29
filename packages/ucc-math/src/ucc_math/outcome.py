@@ -21,6 +21,7 @@ class Outcome:
     math: list[str]
     kind: str
     picture: dict = field(default_factory=dict)
+    check: str = ""  # another way to see that the result is right, worked out from the result itself
 
 
 def _n(q: Quantity) -> str:

@@ -259,7 +259,7 @@ async function boardSnapshot(p: Problem): Promise<string | undefined> {
       const k = p.knowns.find((x) => x.id === ref);
       return k ? `${k.value} ${k.unit} (${k.label})` : ref;
     };
-    const engineEl = document.querySelector<SVGSVGElement>(".rep-engine svg");
+    const engineEl = document.querySelector<SVGSVGElement>(".rep-engine .is-now svg") ?? document.querySelector<SVGSVGElement>(".rep-engine svg");
     return await snapshotPng(drawingSvg(p.sketch ?? EMPTY_SKETCH, label), engineEl ? standaloneSvg(engineEl) : undefined);
   } catch {
     return undefined; // the JSON still describes the board

@@ -95,6 +95,40 @@ def summary(parts: list[Quantity], find: str = "", **_: object) -> Outcome:
                             "marks": [{"value": approx_text(v, 6), "label": f"{name} {sh(v)}", "answer": name.lower() == want} for v, name in marks]})
 
 
+def typical(parts: list[Quantity], **_: object) -> Outcome:
+    """The middle value, with the average beside it, so one value far from the rest can't mislead."""
+    if len(parts) < 3:
+        raise OperationError("A usual value needs at least 3 values to look at.")
+    first = parts[0]
+    u = first.unit
+    row = sorted(_same(first, q, "Every value must measure the same thing").value for q in parts)
+    n = len(row)
+    sh = lambda v: show(v, u)  # noqa: E731
+    mid, total = _middle(row), sum(row, Fraction(0))
+    mean = total / n
+    where = f"the middle one of {n}" if n % 2 else "halfway between the two in the middle"
+    say = [f"Put them in order: {', '.join(_expr.x(v) for v in row)}.", f"The middle value (the median) is {where}: {sh(mid)}. Half the values are on each side.",
+           f"The average (the mean) shares everything equally: {_expr.x(total)} ÷ {n} = {sh(mean)}."]
+    pulled = far_text = ""
+    if mean == mid:
+        say.append("The two agree, so nothing is pulling the average to one side.")
+    else:
+        far, pulled = (row[-1], "up") if mean > mid else (row[0], "down")
+        far_text = sh(far)
+        rest = (total - far) / (n - 1)
+        side = sum(1 for v in row if (v < mean if pulled == "up" else v > mean))
+        say.append(f"{side} of the {n} values are {'below' if pulled == 'up' else 'above'} that average. The {'high' if pulled == 'up' else 'low'} end pulls it {pulled}: without the {sh(far)}, the average of the others is {sh(rest)}.")
+    below, above = sum(1 for v in row if v < mid), sum(1 for v in row if v > mid)
+    level = n - below - above
+    return Outcome(Quantity(mid, u), say=say, math=[f"median = {_x(mid)}", f"{_x(total)} ÷ {n} = {_x(mean)}"], kind="a usual value (median, beside the average)",
+                   picture={"type": "dots", "values": [approx_text(v, 6) for v in row], "low": sh(row[0]), "high": sh(row[-1]), "find": "median",
+                            "marks": [{"value": approx_text(mid, 6), "label": f"median {sh(mid)}", "answer": True},
+                                      {"value": approx_text(mean, 6), "label": f"average {sh(mean)}", "answer": True, "quiet": True}],
+                            "ask": "which value has as many dots below it as above it?",
+                            "found": f"the {far_text} pulls the average {pulled}, away from the rest" if pulled else "the median and the average agree"},
+                   check=f"Count from {sh(mid)}: {below} below it, {above} above it" + (f", {level} exactly on it." if level else "."))
+
+
 def _wrap(v: Fraction) -> str:
     return _x(v) if v >= 0 else f"({_x(v)})"
 
@@ -295,6 +329,7 @@ OPERATIONS = {
     "margin": (margin, ("estimate", "give"), ("find",)),
     "ratio_fraction": (ratio_fraction, ("this", "other"), ("find",)),
     "summary": (summary, ("parts",), ("find",)),
+    "typical": (typical, ("parts",), ()),
     "probability": (probability, ("ways", "total"), ()),
     "outcomes": (outcomes, ("parts",), ("sum",)),
     "ratio_share": (ratio_share, ("total", "this", "rest"), ()),

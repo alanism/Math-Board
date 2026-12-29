@@ -192,7 +192,7 @@ function compact(out: EngineResponse) {
     ok: true,
     shape: out.shape,
     answer: out.answer,
-    steps: out.steps.map((s) => ({ id: s.id, label: s.label, kind: s.kind, result: s.result.display, say: s.say, math: s.math })),
+    steps: out.steps.map((s) => ({ id: s.id, label: s.label, kind: s.kind, result: s.result.display, say: s.say, math: s.math, ...(s.check && { check: s.check }) })),
   };
 }
 
