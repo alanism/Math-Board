@@ -43,7 +43,7 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["icon.svg", "py/*", "pyodide/*"],
+      includeAssets: ["icon.svg", "icons/*", "py/*", "pyodide/*"],
       manifest: {
         name: "Math Board",
         short_name: "Math Board",
@@ -52,10 +52,15 @@ export default defineConfig({
         display: "standalone",
         background_color: "#d6a669",
         theme_color: "#d6a669",
-        icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+        icons: [
+          { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+          { src: "icons/192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "icons/512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "icons/maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,mjs,css,html,svg,woff2,wasm,zip,json,whl}"],
+        globPatterns: ["**/*.{js,mjs,css,html,svg,woff2,wasm,zip,json,whl}", "mascots/*/*-{128,256}.png"],
         maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
         navigateFallback: "index.html",
         clientsClaim: true, // first install controls the page at once; updates still wait for a prompt
