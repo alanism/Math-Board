@@ -6,7 +6,7 @@ import "./styles/app.css";
 import { applyCachedDesk } from "./model/desk";
 import { localEdition } from "./edition/local";
 
-applyCachedDesk(); // before the first paint, so the chosen desk never flashes bamboo
+applyCachedDesk(); // before the first paint, so the chosen desk never flashes the default
 startPwa();
 
 createRoot(document.getElementById("root")!).render(
