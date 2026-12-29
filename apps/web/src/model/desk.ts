@@ -1,7 +1,7 @@
 // The desk the papers lie on. Chosen under Desk, saved with the other settings, and also kept
 // in localStorage so the first paint already shows the right tabletop.
 
-export type DeskId = "bamboo" | "concrete" | "gloss";
+export type DeskId = "mat" | "blueprint" | "grid" | "bamboo" | "concrete" | "gloss";
 
 export interface Desk {
   id: DeskId;
@@ -11,12 +11,15 @@ export interface Desk {
 }
 
 export const DESKS: Desk[] = [
+  { id: "mat", name: "Cutting mat", note: "Green drafting grid, as in the notebooks.", theme: "#0b7862" },
+  { id: "blueprint", name: "Blueprint", note: "White lines on blue paper.", theme: "#1f4f94" },
+  { id: "grid", name: "Blue grid", note: "Blue lines on white paper.", theme: "#fdfdfb" },
   { id: "bamboo", name: "Bamboo", note: "Warm honey strand bamboo.", theme: "#d6a669" },
   { id: "concrete", name: "Concrete", note: "Cool polished grey.", theme: "#b5b3ae" },
   { id: "gloss", name: "Gloss white", note: "Bright white lacquer.", theme: "#e9eaea" },
 ];
 
-export const DEFAULT_DESK: DeskId = "bamboo";
+export const DEFAULT_DESK: DeskId = "mat";
 const CACHE = "mb-desk";
 
 export const isDesk = (v: unknown): v is DeskId => DESKS.some((d) => d.id === v);
@@ -40,7 +43,7 @@ export function applyCachedDesk(doc: Document = document) {
   try {
     id = localStorage.getItem(CACHE);
   } catch {
-    /* no storage: bamboo until settings load */
+    /* no storage: the cutting mat until settings load */
   }
   if (isDesk(id)) doc.documentElement.dataset.desk = id;
 }

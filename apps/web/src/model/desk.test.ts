@@ -8,9 +8,9 @@ function fakeDoc() {
 }
 
 describe("desk", () => {
-  it("offers bamboo, concrete and gloss white, bamboo first", () => {
-    expect(DESKS.map((d) => d.id)).toEqual(["bamboo", "concrete", "gloss"]);
-    expect(desk("nonsense").id).toBe("bamboo");
+  it("offers the cutting mat first, then the two grid papers, bamboo, concrete and gloss white", () => {
+    expect(DESKS.map((d) => d.id)).toEqual(["mat", "blueprint", "grid", "bamboo", "concrete", "gloss"]);
+    expect(desk("nonsense").id).toBe("mat");
     expect(isDesk("gloss")).toBe(true);
     expect(isDesk("wood")).toBe(false);
   });

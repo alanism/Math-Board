@@ -6,9 +6,36 @@
 }
 
 /* ---- the desk ----------------------------------------------------------
-   Three tabletops, chosen under Desk and set as data-desk on <html>. Papers lie on all of them.
+   Six tabletops, chosen under Desk and set as data-desk on <html>. Papers lie on all of them.
    --ll-desk is the surface's average colour, for anything that needs one value. */
 :root,
+:root[data-desk="mat"] {
+  /* the green cutting mat the UCC math notebooks lie on, in 1 cm squares */
+  --ll-desk: #0b7862;
+  --ll-desk-deep: #075c4a;
+  --ll-shadow-k: 1.4;
+  --mb-desk-image: linear-gradient(rgb(246 239 207 / 0.3) 1px, transparent 1px), linear-gradient(90deg, rgb(246 239 207 / 0.3) 1px, transparent 1px);
+  --mb-desk-size: 37.8px 37.8px, 37.8px 37.8px;
+  --mb-desk-attach: scroll, scroll;
+}
+:root[data-desk="blueprint"] {
+  /* blueprint paper: white lines on blue */
+  --ll-desk: #1f4f94;
+  --ll-desk-deep: #173d74;
+  --ll-shadow-k: 1.4;
+  --mb-desk-image: linear-gradient(rgb(243 247 255 / 0.3) 1px, transparent 1px), linear-gradient(90deg, rgb(243 247 255 / 0.3) 1px, transparent 1px), linear-gradient(rgb(243 247 255 / 0.13) 1px, transparent 1px), linear-gradient(90deg, rgb(243 247 255 / 0.13) 1px, transparent 1px);
+  --mb-desk-size: 37.8px 37.8px, 37.8px 37.8px, 18.9px 18.9px, 18.9px 18.9px;
+  --mb-desk-attach: scroll, scroll, scroll, scroll;
+}
+:root[data-desk="grid"] {
+  /* white paper with a blue grid. White is close to the cream paper, so the papers cast stronger shadows. */
+  --ll-desk: #fdfdfb;
+  --ll-desk-deep: #e6eaf2;
+  --ll-shadow-k: 1.7;
+  --mb-desk-image: linear-gradient(rgb(44 79 158 / 0.3) 1px, transparent 1px), linear-gradient(90deg, rgb(44 79 158 / 0.3) 1px, transparent 1px), linear-gradient(rgb(44 79 158 / 0.13) 1px, transparent 1px), linear-gradient(90deg, rgb(44 79 158 / 0.13) 1px, transparent 1px);
+  --mb-desk-size: 37.8px 37.8px, 37.8px 37.8px, 18.9px 18.9px, 18.9px 18.9px;
+  --mb-desk-attach: scroll, scroll, scroll, scroll;
+}
 :root[data-desk="bamboo"] {
   /* strand bamboo, after the IKEA ANFALLARE top */
   --ll-desk: #d6a669;
@@ -1330,6 +1357,24 @@ html.is-scrubbing-y * {
   background:
     linear-gradient(112deg, transparent 25%, rgb(255 255 255 / 0.85) 38%, transparent 50%, transparent 58%, rgb(255 255 255 / 0.6) 64%, transparent 70%),
     linear-gradient(180deg, #eeefef, #dfe1e2);
+}
+.desk-swatch.is-mat {
+  background:
+    linear-gradient(rgb(246 239 207 / 0.4) 1px, transparent 1px) 0 0 / 19px 19px,
+    linear-gradient(90deg, rgb(246 239 207 / 0.4) 1px, transparent 1px) 0 0 / 19px 19px,
+    #0b7862;
+}
+.desk-swatch.is-blueprint {
+  background:
+    linear-gradient(rgb(243 247 255 / 0.4) 1px, transparent 1px) 0 0 / 19px 19px,
+    linear-gradient(90deg, rgb(243 247 255 / 0.4) 1px, transparent 1px) 0 0 / 19px 19px,
+    #1f4f94;
+}
+.desk-swatch.is-grid {
+  background:
+    linear-gradient(rgb(44 79 158 / 0.4) 1px, transparent 1px) 0 0 / 19px 19px,
+    linear-gradient(90deg, rgb(44 79 158 / 0.4) 1px, transparent 1px) 0 0 / 19px 19px,
+    #fdfdfb;
 }
 .desk-grid {
   display: grid;
